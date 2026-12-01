@@ -8,27 +8,6 @@ yac_silent("10 # Erf(Infinity) <-- 1;")
 yac_silent("10 # Erf(-Infinity) <-- -1;")
 yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
 
-# Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
-#
-# x <- ysym("x")
-#
-# simplify(integrate(exp(-x^2), x, -Inf, Inf)) # y: Sqrt(Pi)
-# res <- simplify(integrate(exp(-x^2), x, -1, 2)) # y: Sqrt(Pi)*Erf(1)
-# res
-#
-# eval(as_r(res))
-
-
-f <- function(x, a) {
-  if (-1 <= x && x <= 0) {
-    return(a * (x + 1))
-  } else if (0 <= x && x <= 1) {
-    return((x - 1)^2)
-  } else {
-    return(0)
-  }
-}
-
 pipsa_integrate <- function(f, var) {
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
@@ -62,6 +41,11 @@ pipsa_integrate <- function(f, var) {
 
       # Evaluate the expression in the symbolic environment
       expr_sym <- eval(expr, envir = sym_env)
+
+      # Check if the expression is numeric (for instance, a constant)
+      # If it is, it will be converted to a symbolic variable using ysym()
+      # So that the integration function works properly.
+      # Otherwise it would throw an error
       if (is.numeric(expr_sym)) {
         expr_sym <- ysym(expr_sym)
       }
@@ -69,10 +53,13 @@ pipsa_integrate <- function(f, var) {
       # Integrate the expression with respect to the symbolic variable
       integral <- simplify(integrate(expr_sym, x_symbolic))
 
+      # Handles ranges so that the output is more clear
+      # When ranges == true, it means that it's for the rest of the function
       if (ranges == "TRUE") {
         ranges <- "else"
       }
 
+      # Handles ranges so that the output is more clear
       if (grepl("& x", ranges)) {
         ranges <- gsub("& x ", "", ranges)
       }
@@ -84,21 +71,30 @@ pipsa_integrate <- function(f, var) {
         ") is:", as_r(integral)
       ))
 
+      # Transform the integral into an R expression and return it as a formula
       r_expr <- as_r(integral)
       if (is.expression(r_expr)) {
         r_expr <- r_expr[[1]]
       }
 
+      # Return new formula with the original range and the integrated expression
       call("~", fm[[2]], r_expr)
     })
 
+    # Return a new call to case_when with the new formulas
     as.call(c(list(quote(case_when)), new_formulas))
   }
 
   f_copy <- f
+  # Set the environment of f_copy to the one we just created
+  # so that it uses our case_when function.
   environment(f_copy) <- env
 
   new_f <- f
+
+  # Run f_copy() so it uses our custom case_when() function,
+  # which returns a new case_when(...) call.
+  # Then, it assign that returned call as the body of new_f.
   body(new_f) <- f_copy()
   new_f
 }
