@@ -62,6 +62,9 @@ pipsa_integrate <- function(f, var) {
 
       # Evaluate the expression in the symbolic environment
       expr_sym <- eval(expr, envir = sym_env)
+      if (is.numeric(expr_sym)) {
+        expr_sym <- ysym(expr_sym)
+      }
 
       # Integrate the expression with respect to the symbolic variable
       integral <- simplify(integrate(expr_sym, x_symbolic))
@@ -74,6 +77,8 @@ pipsa_integrate <- function(f, var) {
       ))
     }
   }
+  # Set the environment of f to the new environment
+  # and afterwards trigger the function to execute the new case_when.
   environment(f) <- env
   invisible(f())
 }
@@ -85,14 +90,5 @@ f <- function(x) {
     TRUE ~ 0
   )
 }
-
-f <- function(x) {
-  case_when(
-    -1 <= x ~ 2 * x
-  )
-}
-
-print(f)
-
 
 print(pipsa_integrate(f, x))
