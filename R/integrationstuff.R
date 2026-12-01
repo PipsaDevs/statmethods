@@ -29,12 +29,6 @@ f <- function(x, a) {
   }
 }
 
-f <- case_when(
-  -1 <= x & x <= 0 ~ a * (x + 1),
-  0 <= x & x <= 1 ~ (x - 1)^2,
-  TRUE ~ 0
-)
-
 pipsa_integrate <- function(f) {
   variables <- names(formals(f))
   environment <- new.env(parent = environment(f))
@@ -44,5 +38,16 @@ pipsa_integrate <- function(f) {
   print(environment)
 }
 
-print(pipsa_integrate(f))
-a
+f <- function(x) {
+  case_when(
+    -1 <= x & x <= 0 ~ a * (x + 1),
+    0 <= x & x <= 1 ~ (x - 1)^2,
+    TRUE ~ 0
+  )
+}
+
+
+
+
+
+print(typeof(f))
