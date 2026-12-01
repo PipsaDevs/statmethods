@@ -46,7 +46,7 @@ pipsa_integrate <- function(f, var) {
   # this is the piece of code that will
   # intercept the normal case_when function.
   env$case_when <- function(...) {
-    for (fm in list(...)) {
+    new_formulas <- lapply(list(...), function(fm) {
       ranges <- deparse(fm[[2]]) # this will get the ranges of the case_when
       expr <- fm[[3]] # this will get the expressions of the case
 
@@ -83,12 +83,24 @@ pipsa_integrate <- function(f, var) {
         "| over (", ranges,
         ") is:", as_r(integral)
       ))
-    }
+
+      r_expr <- as_r(integral)
+      if (is.expression(r_expr)) {
+        r_expr <- r_expr[[1]]
+      }
+
+      call("~", fm[[2]], r_expr)
+    })
+
+    as.call(c(list(quote(case_when)), new_formulas))
   }
-  # Set the environment of f to the new environment
-  # and afterwards trigger the function to execute the new case_when.
-  environment(f) <- env
-  invisible(f())
+
+  f_copy <- f
+  environment(f_copy) <- env
+
+  new_f <- f
+  body(new_f) <- f_copy()
+  new_f
 }
 
 f <- function(x) {
@@ -99,4 +111,10 @@ f <- function(x) {
   )
 }
 
-print(pipsa_integrate(f, x))
+pipsa_integrate(f, x)
+
+int_form <- pipsa_integrate(f, x)
+
+a <- 2
+
+print(int_form(1))
