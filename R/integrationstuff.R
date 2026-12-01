@@ -29,13 +29,53 @@ f <- function(x, a) {
   }
 }
 
-pipsa_integrate <- function(f) {
-  variables <- names(formals(f))
-  environment <- new.env(parent = environment(f))
-  for (sym in variables) {
-    environment[[sym]] <- ysym(sym)
+pipsa_integrate <- function(f, var) {
+  # this way the input can be just simply x instead of "x",
+  # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
+  var_name <- as.character(substitute(var))
+  # create the symbolic x that will be used to integrate
+  x_symbolic <- ysym(var_name)
+
+  # create fake case_when() to access the formula's ranges and expressions.
+  # for this, we will create a new environment for our new case_when
+
+  # this will make sure that we are intercepting
+  # case_when (from the f function)
+  env <- new.env(parent = environment(f))
+
+  # this is the piece of code that will
+  # intercept the normal case_when function.
+  env$case_when <- function(...) {
+    for (fm in list(...)) {
+      ranges <- deparse(fm[[2]]) # this will get the ranges of the case_when
+      expr <- fm[[3]] # this will get the expressions of the case
+
+      # create a new environment for the symbolic variables
+      sym_env <- new.env(parent = environment(f))
+      # Get all the variables in the expression
+      # and create a symbolic variable for each of them
+      for (sym in unique(c(all.vars(expr)))) {
+        # creates aforementioned symbolic variable and inserts it
+        # in the... aforementioned environment
+        sym_env[[sym]] <- ysym(sym)
+      }
+
+      # Evaluate the expression in the symbolic environment
+      expr_sym <- eval(expr, envir = sym_env)
+
+      # Integrate the expression with respect to the symbolic variable
+      integral <- simplify(integrate(expr_sym, x_symbolic))
+
+      # Print information
+      print(paste(
+        "Integral of ", deparse(expr),
+        " over (", ranges,
+        ") is: ", as_r(integral)
+      ))
+    }
   }
-  print(environment)
+  environment(f) <- env
+  invisible(f())
 }
 
 f <- function(x) {
@@ -46,8 +86,13 @@ f <- function(x) {
   )
 }
 
+f <- function(x) {
+  case_when(
+    -1 <= x ~ 2 * x
+  )
+}
+
+print(f)
 
 
-
-
-print(typeof(f))
+print(pipsa_integrate(f, x))
