@@ -69,11 +69,19 @@ pipsa_integrate <- function(f, var) {
       # Integrate the expression with respect to the symbolic variable
       integral <- simplify(integrate(expr_sym, x_symbolic))
 
+      if (ranges == "TRUE") {
+        ranges <- "else"
+      }
+
+      if (grepl("& x", ranges)) {
+        ranges <- gsub("& x ", "", ranges)
+      }
+
       # Print information
       print(paste(
-        "Integral of ", deparse(expr),
-        " over (", ranges,
-        ") is: ", as_r(integral)
+        "Integral of |", deparse(expr),
+        "| over (", ranges,
+        ") is:", as_r(integral)
       ))
     }
   }
