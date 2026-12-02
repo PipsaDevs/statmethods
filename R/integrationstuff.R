@@ -10,6 +10,13 @@ yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
 
 Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
 
+#' Analytical integration of a function
+#'
+#' Integrates a function f with respect to the chosen variable
+#'
+#' @param f The function to integrate
+#' @param var The variable to integrate, without strings
+#' @return What?
 pipsa_integrate <- function(f, var) {
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
