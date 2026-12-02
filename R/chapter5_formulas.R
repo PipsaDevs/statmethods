@@ -1,6 +1,10 @@
-# DISCRETE FORMULAS ONLY
+### DISCRETE FORMULAS ONLY
 
 #' Generate probability distribution map
+#'
+#' @section Theory & Exam Note:
+#' Builds the probability mass function f(x_i) = P(X = x_i) of a discrete
+#' random variable; probabilities must be non-negative and sum to 1.
 #'
 #' @param x A vector of points x_i marked as references
 #' @param p The corresponding probabilities to x_i
@@ -17,7 +21,12 @@ pipsa_gen_prob_dist <- function(x, p) {
 #' Discrete distribution function generator
 #'
 #' Generates, starting from the vector of points and their
-#' probabilities, a function F(x_i) = P(X \leq x_i)
+#' probabilities, a function F(x_i) = P(X \leq x_i).
+#'
+#' @section Theory & Exam Note:
+#' F(x) = P(X <= x) is a non-decreasing step function with F(-Inf) = 0 and
+#' F(+Inf) = 1. In discrete variables endpoints matter: P(a < X <= b) = F(b) - F(a),
+#' whereas P(X = x_i) equals the jump height of F at x_i.
 #'
 #' @param dat The data frame containing the variables x and p
 #' @return The function F(x_i) defined above
@@ -50,6 +59,12 @@ pipsa_discrete_dist_fn_gen <- function(dat) {
 #'
 #' The probabilities are used as given (they are not renormalised).
 #' A warning is issued if they do not add up to 1 (tolerance 1e-6).
+#'
+#' @section Theory & Exam Note:
+#' Direct population analogue of Chapter 1 descriptive statistics replacing
+#' relative frequencies f_i by probabilities p_i: Var(X) = E[X^2] - (E[X])^2
+#' (central moment mu_2), Fisher skewness g1 = mu_3 / sigma^3, and excess
+#' kurtosis g2 = mu_4 / sigma^4 - 3 (Normal has g2 = 0).
 #'
 #' @param dat The data frame containing the variables x and p
 #' @return A single-row data frame containing the following values:
@@ -160,6 +175,11 @@ pipsa_discrete_popstats <- function(dat) {
 #' p_i = 1 / k. The support can be given either as the range of
 #' integers a:b or as an explicit vector of values.
 #'
+#' @section Theory & Exam Note:
+#' Models equiprobable discrete outcomes (P(X = x_i) = 1/k). For consecutive
+#' integers a:b with k = b - a + 1, E[X] = (a + b) / 2 and Var(X) = (k^2 - 1) / 12
+#' (base R has no native discrete uniform; dunif() is continuous).
+#'
 #' @param a Lower limit of the range (if \code{b} is given) or a vector
 #' with the (distinct) values of the support (if \code{b} is \code{NULL})
 #' @param b Upper limit of the range (default is \code{NULL})
@@ -196,6 +216,10 @@ pipsa_pmf_uniform <- function(a, b = NULL) {
 #' Generates the probability distribution map of a Bernoulli variable,
 #' with support x in {0, 1}, P(X = 0) = 1 - p and P(X = 1) = p.
 #'
+#' @section Theory & Exam Note:
+#' Single binary trial with E[X] = p and Var(X) = p * q (q = 1 - p).
+#' Special case of the Binomial distribution: Ber(p) = B(1, p).
+#'
 #' @param p Probability of success, between 0 and 1
 #' @return A data frame containing the variables x and p
 #' @examples
@@ -215,6 +239,12 @@ pipsa_pmf_bernoulli <- function(p) {
 #'
 #' Generates the probability distribution map of a binomial variable,
 #' with support x in {0, 1, ..., n}.
+#'
+#' @section Theory & Exam Note:
+#' Sum of n independent Ber(p) trials: E[X] = n*p, Var(X) = n*p*q; reproductive
+#' in n (B(n1, p) + B(n2, p) ~ B(n1 + n2, p)). For n > 30: approximates to
+#' Poisson P(n*p) if n*p < 5 (or P(n*q) if n*q < 5), and to Normal
+#' N(n*p, sqrt(n*p*q)) with +-0.5 continuity correction if n*p >= 5 and n*q >= 5.
 #'
 #' @param n Number of trials (positive integer)
 #' @param p Probability of success in each trial, between 0 and 1
@@ -247,6 +277,11 @@ pipsa_pmf_binomial <- function(n, p) {
 #' that P(X > k) < 1e-7. The probabilities are not renormalised, so
 #' they add up to 1 minus the neglected tail.
 #'
+#' @section Theory & Exam Note:
+#' Position of the 1st success in independent Bernoulli trials (Pascal /
+#' geometric): E[X] = 1 / p and Var(X) = (1 - p) / p^2. Watch the R trap:
+#' base R's dgeom() counts failures before success, so UMA uses dgeom(x - 1, p).
+#'
 #' @param p Probability of success in each trial, in (0, 1]
 #' @param max_k Maximum value of the support (default is \code{NULL},
 #' meaning automatic truncation)
@@ -269,12 +304,8 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
     if (max_k > 1e6) {
       stop("automatic truncation needs more than 1e6 points; supply 'max_k'")
     }
-  } else if (!is.numeric(max_k) ||
-    length(max_k) != 1 ||
-    is.na(max_k) ||
-    max_k < 1 ||
-    max_k != round(max_k)
-  ) {
+  } else if (!is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
+             max_k < 1 || max_k != round(max_k)) {
     stop("'max_k' must be a single positive integer")
   }
   x <- seq_len(max_k)
@@ -292,6 +323,12 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
 #' that P(X > k) < 1e-7. The probabilities are not renormalised, so
 #' they add up to 1 minus the neglected tail.
 #'
+#' @section Theory & Exam Note:
+#' Law of Rare Events (limit of B(n, p) as n -> Inf, p -> 0 with lambda = n*p):
+#' E[X] = Var(X) = lambda. Reproductive property: P(l1) + P(l2) ~ P(l1 + l2).
+#' Approximates to Normal N(lambda, sqrt(lambda)) with +-0.5 continuity
+#' correction when lambda > 10.
+#'
 #' @param lambda Mean rate of the distribution (positive)
 #' @param max_k Maximum value of the support (default is \code{NULL},
 #' meaning automatic truncation)
@@ -306,7 +343,7 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
 #' @export
 pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
   if (!is.numeric(lambda) || length(lambda) != 1 || is.na(lambda) ||
-    !is.finite(lambda) || lambda <= 0) {
+      !is.finite(lambda) || lambda <= 0) {
     stop("'lambda' must be a single positive number")
   }
   if (is.null(max_k)) {
@@ -316,13 +353,8 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
     if (max_k > 1e6) {
       stop("automatic truncation needs more than 1e6 points; supply 'max_k'")
     }
-  } else if (
-    is.numeric(max_k) ||
-      length(max_k) != 1 ||
-      is.na(max_k) ||
-      max_k < 0 ||
-      max_k != round(max_k)
-  ) {
+  } else if (is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
+             max_k < 0 || max_k != round(max_k)) {
     stop("'max_k' must be a single non-negative integer")
   }
   x <- 0:max_k
@@ -347,6 +379,11 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
 #'     number of trials until the first success)
 #'   \item \code{"poisson"}: \code{lambda, max_k = NULL}
 #' }
+#'
+#' @section Theory & Exam Note:
+#' Prefer \code{$theoretical} over \code{$metrics} for E[X] and Var(X) in
+#' infinite-support models (Geometric, Poisson), because tail truncation at
+#' \code{max_k} slightly underestimates numerical sums.
 #'
 #' @param type The distribution: "uniform", "bernoulli", "binomial",
 #' "geometric" or "poisson"
@@ -440,24 +477,27 @@ pipsa_discrete_distribution <- function(type, ...) {
   )
 }
 
-# CONTINUOUS FORMULAS ONLY
-
-# Note:
-# To define functions, just use the standard definition
-# of functions in R:
-# f <- function(x) x^3 + 2x
+### CONTINUOUS FORMULAS ONLY
+### Note:
+### To define functions, just use the standard definition
+### of functions in R:
+### f <- function(x) x^3 + 2x
 
 #' Density function
 #'
 #' Given a function f, return the probability that the variable
-#' takes a value within the interval specified
+#' takes a value within the interval specified.
+#'
+#' @section Theory & Exam Note:
+#' For a continuous RV, P(a <= X <= b) = integral_a^b f(x) dx = F(b) - F(a),
+#' with f(x) = F'(x) and total area integral_{-Inf}^{+Inf} f(x) dx = 1.
+#' Point probabilities are zero (P(X = a) = 0), so < and <= are equivalent.
 #'
 #' @param f A continuous function
 #' @param a Lower limit
 #' @param b Upper limit
 #' @return The value of the integral from a to b of f
 #' @export
-
 pipsa_continuous_density_fn <- function(f, a, b) {
   f_vec <- Vectorize(f)
   integrate(f_vec, a, b)$value
@@ -466,17 +506,21 @@ pipsa_continuous_density_fn <- function(f, a, b) {
 #' Continuous population statistics
 #'
 #' Given a probability function, generates a frame
-#' with the population statistics values
+#' with the population statistics values.
+#'
+#' @section Theory & Exam Note:
+#' Continuous analogue of discrete moments replacing sum() by integral():
+#' E[X] = integral x*f(x) dx and Var(X) = E[X^2] - (E[X])^2.
+#' Key continuous models: U[a, b] has mean (a+b)/2 and var (b-a)^2/12;
+#' Normal N(mu, sigma) standardizes via Z = (X - mu)/sigma ~ N(0, 1) (68/95/99
+#' rule); CLT gives Sn ~ N(n*mu, sigma*sqrt(n)) and Xbar ~ N(mu, sigma/sqrt(n)).
 #'
 #' @param f The continuous probability function
 #' @param a Lower limit of support (default is -Inf)
 #' @param b Upper limit of support (default is Inf)
 #' @return A data frame containing the following values:
-#' Mean AKA expected variance
-#' Variance
-#' Standard deviation
+#' Mean AKA expected value, Variance, Standard deviation.
 #' @examples
-#'
 #' f <- function(x) ifelse(x >= 0 & x <= 2, x / 2, 0)
 #' popstats <- pipsa_continuous_popstats(f)
 #' popstats$expectedval
@@ -485,7 +529,6 @@ pipsa_continuous_density_fn <- function(f, a, b) {
 #' # Alternatively, pass limits directly:
 #' popstats2 <- pipsa_continuous_popstats(function(x) x / 2, a = 0, b = 2)
 #' @export
-
 pipsa_continuous_popstats <- function(f, a = -Inf, b = Inf) {
   f_vec <- Vectorize(f)
   f1 <- function(x) x * f_vec(x)
