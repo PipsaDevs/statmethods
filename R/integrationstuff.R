@@ -8,6 +8,8 @@ yac_silent("10 # Erf(Infinity) <-- 1;")
 yac_silent("10 # Erf(-Infinity) <-- -1;")
 yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
 
+Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
+
 pipsa_integrate <- function(f, var) {
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
@@ -25,6 +27,9 @@ pipsa_integrate <- function(f, var) {
   # this is the piece of code that will
   # intercept the normal case_when function.
   env$case_when <- function(...) {
+    # lapply applies a function over a list.
+    # The calls at the end of the function will be stored
+    # in the list.
     new_formulas <- lapply(list(...), function(fm) {
       ranges <- deparse(fm[[2]]) # this will get the ranges of the case_when
       expr <- fm[[3]] # this will get the expressions of the case
@@ -40,10 +45,11 @@ pipsa_integrate <- function(f, var) {
       }
 
       # Evaluate the expression in the symbolic environment
+      # Doing this, it gives symbolic definitions to the variables expr.
       expr_sym <- eval(expr, envir = sym_env)
 
       # Check if the expression is numeric (for instance, a constant)
-      # If it is, it will be converted to a symbolic variable using ysym()
+      # If it is, it will be converted to a "symbolic variable" using ysym()
       # So that the integration function works properly.
       # Otherwise it would throw an error
       if (is.numeric(expr_sym)) {
@@ -78,10 +84,13 @@ pipsa_integrate <- function(f, var) {
       }
 
       # Return new formula with the original range and the integrated expression
+      # Output of this will be something like:
+      # "fm[[2]] ~ r_expr"
       call("~", fm[[2]], r_expr)
     })
 
-    # Return a new call to case_when with the new formulas
+
+    # Returns the function that can be evaluated by R.
     as.call(c(list(quote(case_when)), new_formulas))
   }
 
@@ -90,10 +99,12 @@ pipsa_integrate <- function(f, var) {
   # so that it uses our case_when function.
   environment(f_copy) <- env
 
+  # By copying f into new_f, we keep its arguments
+  # later when we use the body function
   new_f <- f
 
   # Run f_copy() so it uses our custom case_when() function,
-  # which returns a new case_when(...) call.
+  # which returns a new case_when(...) function.
   # Then, it assign that returned call as the body of new_f.
   body(new_f) <- f_copy()
   new_f
@@ -101,16 +112,24 @@ pipsa_integrate <- function(f, var) {
 
 f <- function(x) {
   case_when(
-    -1 <= x & x <= 0 ~ a * (x + 1),
-    0 <= x & x <= 1 ~ (x - 1)^2,
+    -1 <= x & x <= 1 ~ exp(-x^2),
+    1 <= x & x <= 2 ~ (x - 1)^2,
     TRUE ~ 0
   )
 }
 
-pipsa_integrate(f, x)
+F <- function(x) {
+  case_when(
+    -1 <= x & x <= 1 ~ (Erf(x) * sqrt(pi)) / 2,
+    1 <= x & x <= 2 ~ (x^3 - 3 * x^2 + 3 * x) / 3,
+    TRUE ~ 0
+  )
+}
 
 int_form <- pipsa_integrate(f, x)
 
+int_form
+
 a <- 2
 
-print(int_form(1))
+print(int_form(1) - int_form(-1))
