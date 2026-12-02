@@ -21,7 +21,7 @@ pipsa_gen_prob_dist <- function(x, p) {
 #' Discrete distribution function generator
 #'
 #' Generates, starting from the vector of points and their
-#' probabilities, a function F(x_i) = P(X \leq x_i).
+#' probabilities, a function F(x_i) = P(X <= x_i).
 #'
 #' @section Theory & Exam Note:
 #' F(x) = P(X <= x) is a non-decreasing step function with F(-Inf) = 0 and
@@ -41,6 +41,100 @@ pipsa_discrete_dist_fn_gen <- function(dat) {
   function(q) {
     cump[findInterval(q, dat$x) + 1]
   }
+}
+
+#' Probability of a discrete numeric interval
+#'
+#' Computes the probability that a discrete random variable X falls in an
+#' interval with lower bound \code{a} and upper bound \code{b}, supporting open,
+#' half-open and closed intervals. Works both with a piecewise distribution
+#' function \code{F(x) = P(X <= x)} and with a probability distribution map
+#' data frame containing columns \code{x} and \code{p}.
+#'
+#' For a piecewise CDF \code{F}, left-hand limits \code{F(x-)} are evaluated as
+#' \code{F(x - eps)}, so:
+#' \itemize{
+#'   \item \code{P((a, b)) = F(b-) - F(a)}
+#'   \item \code{P([a, b)) = F(b-) - F(a-)}
+#'   \item \code{P((a, b]) = F(b) - F(a)}
+#'   \item \code{P([a, b]) = F(b) - F(a-)}
+#' }
+#'
+#' @section Theory & Exam Note:
+#' Unlike continuous random variables, discrete variables put positive mass on
+#' isolated points, so strict (<) and non-strict (<=) inequalities give
+#' different probabilities whenever a jump occurs at an endpoint.
+#'
+#' @param F A piecewise distribution function \code{F(q) = P(X <= q)}, or a
+#' probability distribution map data frame with columns \code{x} and \code{p}
+#' @param a Lower bound of the interval (default is \code{-Inf})
+#' @param b Upper bound of the interval (default is \code{Inf})
+#' @param include_a Logical; \code{TRUE} for a closed left bound \code{[a},
+#' \code{FALSE} for an open left bound \code{(a} (default is \code{TRUE})
+#' @param include_b Logical; \code{TRUE} for a closed right bound \code{b]},
+#' \code{FALSE} for an open right bound \code{b)} (default is \code{TRUE})
+#' @param eps Small positive step used to approximate left-hand limits
+#' \code{F(x-)} (default is \code{1e-9})
+#' @return The numeric probability of the specified interval
+#' @examples
+#' # Piecewise discrete CDF: jumps of 1/9 at 0, 3/9 at 2, and 5/9 at 3
+#' F_step <- function(x) {
+#'   if (x < 0) 0 else if (x < 2) 1 / 9 else if (x < 3) 4 / 9 else 1
+#' }
+#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = FALSE, include_b = FALSE) # 0
+#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = FALSE)  # 1/9
+#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = TRUE)   # 4/9
+#'
+#' # Also works directly with a probability distribution map
+#' pmf <- pipsa_gen_prob_dist(0:2, c(1, 2, 1) / 4)
+#' pipsa_discrete_interval_prob(pmf, 0, 2, include_a = FALSE, include_b = TRUE)     # 0.75
+#' @export
+pipsa_discrete_interval_prob <- function(F, a = -Inf, b = Inf,
+                                         include_a = TRUE, include_b = TRUE,
+                                         eps = 1e-9) {
+  is_tbl <- is.data.frame(F) && all(c("x", "p") %in% names(F))
+  if (!is_tbl && !is.function(F)) {
+    stop("'F' must be a CDF function or a data frame with columns 'x' and 'p'")
+  }
+  if (!is.numeric(a) || length(a) != 1 || is.na(a) ||
+      !is.numeric(b) || length(b) != 1 || is.na(b)) {
+    stop("'a' and 'b' must be single numeric values (or -Inf / Inf)")
+  }
+  if (!is.logical(include_a) || length(include_a) != 1 || is.na(include_a) ||
+      !is.logical(include_b) || length(include_b) != 1 || is.na(include_b)) {
+    stop("'include_a' and 'include_b' must be TRUE or FALSE")
+  }
+  if (!is.numeric(eps) || length(eps) != 1 || is.na(eps) || eps <= 0) {
+    stop("'eps' must be a single positive number")
+  }
+
+  if (a > b || (a == b && (!include_a || !include_b))) {
+    return(0)
+  }
+
+  if (is_tbl) {
+    ok_a <- if (include_a) F$x >= a - eps else F$x > a + eps
+    ok_b <- if (include_b) F$x <= b + eps else F$x < b - eps
+    return(sum(F$p[ok_a & ok_b]))
+  }
+
+  upper <- if (is.infinite(b) && b > 0) {
+    1
+  } else if (include_b) {
+    F(b)
+  } else {
+    F(b - eps)
+  }
+
+  lower <- if (is.infinite(a) && a < 0) {
+    0
+  } else if (include_a) {
+    F(a - eps)
+  } else {
+    F(a)
+  }
+
+  max(0, upper - lower)
 }
 
 #' Discrete population statistics
@@ -353,7 +447,7 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
     if (max_k > 1e6) {
       stop("automatic truncation needs more than 1e6 points; supply 'max_k'")
     }
-  } else if (is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
+  } else if (!is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
              max_k < 0 || max_k != round(max_k)) {
     stop("'max_k' must be a single non-negative integer")
   }
@@ -539,6 +633,134 @@ pipsa_continuous_popstats <- function(f, a = -Inf, b = Inf) {
   data.frame(
     expectedval = r1,
     variance = r2,
-    std_dev = abs(sqrt(r2))
+    std_dev = sqrt(max(0, r2))
   )
+}
+
+#' Find upper interval limit k from a distribution function F(x)
+#'
+#' Solves problems of the form "Determine k such that F is a distribution
+#' function" when \code{k} is the upper boundary of the active piece of
+#' \code{F(x)} (i.e., \code{F(x) = F_expr(x)} on \code{[lower, k]} and
+#' \code{F(x) = 1} for \code{x > k}).
+#'
+#' Searches for the smallest \code{k > lower} satisfying \code{F_expr(k) = 1}.
+#' Handles both standard sign-crossing roots (via \code{uniroot()}) and
+#' tangent roots where \code{F_expr(x)} touches 1 without crossing (such as
+#' \code{F_expr(x) = x * (2 - x)}, via squared-residual minimisation). Also
+#' warns if \code{F_expr} is not non-decreasing on \code{[lower, k]}.
+#'
+#' @section Theory & Exam Note:
+#' A valid continuous CDF F(x) must be continuous, non-decreasing, and satisfy
+#' F(lower) >= 0 and F(k) = 1 at the upper boundary of its support.
+#'
+#' @param F_expr Function giving the formula of F(x) on the interval
+#' \code{[lower, k]} (unclamped)
+#' @param lower Known lower endpoint of the piece containing \code{k}
+#' @param upper_search Upper bound of the search interval for \code{k}
+#' (default is \code{100})
+#' @param grid_n Number of grid points used to locate the first root
+#' (default is \code{2000})
+#' @return The numeric value of \code{k}
+#' @examples
+#' # Class exercise: F(x) = x * (2 - x) for 0 <= x <= k (tangent root at k = 1)
+#' pipsa_continuous_find_k_cdf(function(x) x * (2 - x), lower = 0, upper_search = 10)
+#'
+#' # Piecewise CDF last piece: F(x) = x - 2/3 for 1 <= x <= a (crossing root at 5/3)
+#' pipsa_continuous_find_k_cdf(function(x) x - 2 / 3, lower = 1, upper_search = 10)
+#' @export
+pipsa_continuous_find_k_cdf <- function(F_expr, lower, upper_search = 100,
+                                        grid_n = 2000) {
+  if (!is.function(F_expr)) stop("'F_expr' must be a function")
+  if (!is.numeric(lower) || length(lower) != 1 || !is.finite(lower)) {
+    stop("'lower' must be a single finite number")
+  }
+  if (!is.numeric(upper_search) || length(upper_search) != 1 ||
+      !is.finite(upper_search) || upper_search <= lower) {
+    stop("'upper_search' must be a single finite number greater than 'lower'")
+  }
+
+  f_vec <- Vectorize(F_expr)
+  xs <- seq(lower + 1e-8, upper_search, length.out = grid_n)
+  ys <- f_vec(xs) - 1
+
+  # Case 1: first sign change (standard crossing root)
+  idx <- which(ys[-length(ys)] * ys[-1] <= 0)
+  if (length(idx) > 0) {
+    i <- idx[1]
+    k_val <- uniroot(function(x) F_expr(x) - 1, c(xs[i], xs[i + 1]),
+                     tol = 1e-10)$root
+  } else {
+    # Case 2: tangent root fallback (touches 1 without crossing)
+    i_min <- which.min(abs(ys))
+    lo <- xs[max(1, i_min - 2)]
+    hi <- xs[min(grid_n, i_min + 2)]
+    opt <- optimize(function(x) (F_expr(x) - 1)^2, c(lo, hi), tol = 1e-12)
+    if (opt$objective > 1e-6) {
+      stop("no root found where F_expr(k) = 1 inside (lower, upper_search]")
+    }
+    k_val <- round(opt$minimum, 7)
+  }
+
+  # Monotonicity check on [lower, k_val]
+  check_grid <- f_vec(seq(lower, k_val, length.out = 200))
+  if (any(diff(check_grid) < -1e-6)) {
+    warning("'F_expr' is not non-decreasing on [lower, k]; F may not be a valid CDF")
+  }
+
+  k_val
+}
+
+#' Find upper interval limit k from a density function f(x)
+#'
+#' Solves for the upper support limit \code{k > lower} such that the density
+#' function \code{f(x)} integrates to 1 over \code{[lower, k]}. Supports
+#' piecewise densities by passing interior cut points in \code{breaks}.
+#'
+#' @section Theory & Exam Note:
+#' A valid continuous PDF must be non-negative and have total area 1:
+#' integral_lower^k f(x) dx = 1.
+#'
+#' @param f Probability density function \code{f(x)} (defined on \code{[lower, k]})
+#' @param lower Known lower limit of the support
+#' @param upper_search Upper bound of the search interval for \code{k}
+#' (default is \code{100})
+#' @param breaks Optional numeric vector of interior cut points for piecewise
+#' densities
+#' @return The numeric value of \code{k}
+#' @examples
+#' # Feb 2025 exam: f(x) = 1/x on [1, a] -> a = e = 2.718282
+#' pipsa_continuous_find_k_pdf(function(x) 1 / x, lower = 1, upper_search = 10)
+#'
+#' # Class exercise: f(x) = x^2 on [0, 1], 1 on [1, a] -> a = 5/3
+#' f_drug <- function(x) ifelse(x < 0, 0, ifelse(x <= 1, x^2, 1))
+#' pipsa_continuous_find_k_pdf(f_drug, lower = 0, upper_search = 5, breaks = 1)
+#' @export
+pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
+                                        breaks = NULL) {
+  if (!is.function(f)) stop("'f' must be a function")
+  if (!is.numeric(lower) || length(lower) != 1 || !is.finite(lower)) {
+    stop("'lower' must be a single finite number")
+  }
+  if (!is.numeric(upper_search) || length(upper_search) != 1 ||
+      !is.finite(upper_search) || upper_search <= lower) {
+    stop("'upper_search' must be a single finite number greater than 'lower'")
+  }
+
+  f_vec <- Vectorize(f)
+  piecewise_int <- function(upper) {
+    pts <- sort(unique(c(lower, breaks[breaks > lower & breaks < upper], upper)))
+    total <- 0
+    for (i in seq_len(length(pts) - 1)) {
+      total <- total + integrate(f_vec, pts[i], pts[i + 1], rel.tol = 1e-10)$value
+    }
+    total
+  }
+
+  obj <- function(k) piecewise_int(k) - 1
+  if (obj(upper_search) < 0) {
+    stop("integral up to 'upper_search' is still < 1; increase 'upper_search'")
+  }
+
+  uniroot(obj, lower = lower + 1e-8, upper = upper_search, tol = 1e-10)$root
 }
