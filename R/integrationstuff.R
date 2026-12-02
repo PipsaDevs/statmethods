@@ -1,6 +1,8 @@
+# MAKE SURE YOU HAVE BOTH OF THESE PACKAGES INSTALLED!
 library(Ryacas)
 library(dplyr)
 
+# Teach Ryacas how to handle the e^(-x^2) integral.
 yac_silent("Integrate(x) x;")
 yac_silent("10 # AntiDeriv(_x, Exp(-(_x)^2)) <-- (Sqrt(Pi) / 2) * Erf(x);")
 yac_silent("10 # Erf(0) <-- 0;")
@@ -14,9 +16,9 @@ Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
 #'
 #' Integrates a function f with respect to the chosen variable
 #'
-#' @param f The function to integrate
+#' @param f The piece-wise function to integrate (using case_when)
 #' @param var The variable to integrate, without strings
-#' @return What?
+#' @return The integrated function, which can be evaluated at any point
 pipsa_integrate <- function(f, var) {
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
@@ -117,26 +119,23 @@ pipsa_integrate <- function(f, var) {
   new_f
 }
 
+# HOW TO USE THE FUNCTION:
+
+# FIRST DEFINE THE FUNCTION YOU WANT TO INTEGRATE USING CASE_WHEN()
 f <- function(x) {
   case_when(
     -1 <= x & x <= 1 ~ exp(-x^2),
-    1 <= x & x <= 2 ~ (x - 1)^2,
+    1 < x & x <= 2 ~ a * x,
     TRUE ~ 0
   )
 }
 
-F <- function(x) {
-  case_when(
-    -1 <= x & x <= 1 ~ (Erf(x) * sqrt(pi)) / 2,
-    1 <= x & x <= 2 ~ (x^3 - 3 * x^2 + 3 * x) / 3,
-    TRUE ~ 0
-  )
-}
+# NEXT INTEGRATE IT USING pipsa_integrate()
+F <- pipsa_integrate(f, x)
 
-int_form <- pipsa_integrate(f, x)
+# Define any variable in the code
+a <- 3
 
-int_form
-
-a <- 2
-
-print(int_form(1) - int_form(-1))
+# Use it like a normal function!
+print(F(2)) # (2^2 * 3) / 2
+print(F(1)) # square root of pi divided by two * Erf(1)
