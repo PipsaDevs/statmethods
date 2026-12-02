@@ -1,3 +1,5 @@
+# The number of α particles detected by a Geiger counter in 1 second are as follows...
+
 # e_i <- n * p_i
 
 source("R/chapter1_formulas.R")
