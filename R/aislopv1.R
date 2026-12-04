@@ -60,22 +60,24 @@
 options(digits = 15)
 
 
-# ---------------------------------------------------------------------
-# [HEADER-TRUNC4]  trunc_4(x)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Moodle CUTS the answer to 4 decimals (it does not round):
-#       trunc_4(x) = sign(x) * trunc( abs(x) * 10^4 + 1e-8 ) / 10^4
-#   Example: 0.96806 -> 0.9680 (rounding would give 0.9681, WRONG).
-#   Negative numbers are cut towards zero: -1.23459 -> -1.2345 and
-#   -1.2345 stays -1.2345 (the sign is taken out first, so the tiny
-#   correction 1e-8 never pushes a negative number the wrong way).
-#   The 1e-8 protects numbers such as 0.29, which R stores as
-#   0.28999999999999998 and would otherwise lose their last digit.
-#   To PRINT four decimals use sprintf("%.4f", trunc_4(x)).
-# INPUTS & OUTPUTS:
-#   x : number, vector or matrix.  Returns x cut to 4 decimals.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Truncate to 4 decimals (Moodle)
+#'
+#' Moodle CUTS the answer to 4 decimals (it does not round):
+#'
+#' @section Theory & Exam Note:
+#' Moodle CUTS the answer to 4 decimals (it does not round):
+#' trunc_4(x) = sign(x) * trunc( abs(x) * 10^4 + 1e-8 ) / 10^4
+#' Example: 0.96806 -> 0.9680 (rounding would give 0.9681, WRONG).
+#' Negative numbers are cut towards zero: -1.23459 -> -1.2345 and
+#' -1.2345 stays -1.2345 (the sign is taken out first, so the tiny
+#' correction 1e-8 never pushes a negative number the wrong way).
+#' The 1e-8 protects numbers such as 0.29, which R stores as
+#' 0.28999999999999998 and would otherwise lose their last digit.
+#' To PRINT four decimals use sprintf("%.4f", trunc_4(x)).
+#'
+#' @param x Number, vector or matrix.
+#' @return X cut to 4 decimals.
+#' @export
 trunc_4 <- function(x) {
   # Step 1: Cut the absolute value to 4 decimals and put the sign back
   result <- sign(x) * trunc(abs(x) * 1e4 + 1e-8) / 1e4
@@ -84,18 +86,20 @@ trunc_4 <- function(x) {
 }
 
 
-# ---------------------------------------------------------------------
-# [HEADER-PARSE-INPUT]  parse_input(text_string)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   No formula: it saves typing. Paste the data of the exam as one piece
-#   of text and get a numeric vector c(...). Spaces, tabs, new lines,
-#   commas and semicolons are separators. Decimals must use a DOT.
-#   Non-breaking spaces and the Unicode minus sign (typical when copying
-#   from Moodle) are converted to normal characters first.
-# INPUTS & OUTPUTS:
-#   text_string : text, e.g. "3, 5; 7   9\n10".  Returns c(3, 5, 7, 9, 10).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Parse input
+#'
+#' No formula: it saves typing. Paste the data of the exam as one piece
+#'
+#' @section Theory & Exam Note:
+#' No formula: it saves typing. Paste the data of the exam as one piece
+#' of text and get a numeric vector c(...). Spaces, tabs, new lines,
+#' commas and semicolons are separators. Decimals must use a DOT.
+#' Non-breaking spaces and the Unicode minus sign (typical when copying
+#' from Moodle) are converted to normal characters first.
+#'
+#' @param text_string Text, e.g. "3, 5; 7   9\n10".
+#' @return Numeric vector, e.g. \code{c(3, 5, 7, 9, 10)}.
+#' @export
 parse_input <- function(text_string) {
   # Step 1: Unicode minus sign -> "-" and non-breaking space -> " "
   clean_text <- gsub("\u2212", "-", text_string, fixed = TRUE)
@@ -111,22 +115,22 @@ parse_input <- function(text_string) {
 }
 
 
-# =====================================================================
-# BLOCK 1: UNIVARIATE STATISTICS (CHAPTER 1)
-# =====================================================================
+### BLOCK 1: UNIVARIATE STATISTICS (CHAPTER 1)
 
-# ---------------------------------------------------------------------
-# [CAP1-FREQ-TABLE]  frequency_table(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   One row per different value x_i:
-#       n_i = absolute frequency          f_i = n_i / N
-#       N_i = n_1 + ... + n_i             F_i = N_i / N
-#   with N = sum(n_i). The last N_i is N and the last F_i is 1.
-# INPUTS & OUTPUTS:
-#   x : raw data (or the values x_i if ni is given).  ni : frequencies.
-#   Returns data.frame with columns x_i, n_i, f_i, N_i, F_i.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Frequency table
+#'
+#' One row per different value x_i:
+#'
+#' @section Theory & Exam Note:
+#' One row per different value x_i:
+#' n_i = absolute frequency          f_i = n_i / N
+#' N_i = n_1 + ... + n_i             F_i = N_i / N
+#' with N = sum(n_i). The last N_i is N and the last F_i is 1.
+#'
+#' @param x Raw data (or the values x_i if ni is given).
+#' @param ni Frequencies.
+#' @return Data.frame with columns x_i, n_i, f_i, N_i, F_i.
+#' @export
 frequency_table <- function(x, ni = NULL) {
   # Step 1: Values x_i and absolute frequencies n_i (sorted by x_i)
   if (is.null(ni)) {
@@ -147,19 +151,22 @@ frequency_table <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-FREQ-TABLE-INTERVALS]  frequency_table_intervals(L_inf, L_sup, ni)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Data grouped in classes [L_(i-1), L_i):
-#       class mark  x_i = (L_(i-1) + L_i) / 2
-#       width       a_i = L_i - L_(i-1)
-#       height      h_i = n_i / a_i      (histogram density, area = n_i)
-#       f_i = n_i / N,  N_i = cumulative n_i,  F_i = N_i / N
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : lower and upper limits.  ni : frequency of each class.
-#   Returns data.frame with L_inf, L_sup, x_i, n_i, f_i, N_i, F_i, a_i, h_i.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Frequency table intervals
+#'
+#' Data grouped in classes [L_(i-1), L_i):
+#'
+#' @section Theory & Exam Note:
+#' Data grouped in classes [L_(i-1), L_i):
+#' class mark  x_i = (L_(i-1) + L_i) / 2
+#' width       a_i = L_i - L_(i-1)
+#' height      h_i = n_i / a_i      (histogram density, area = n_i)
+#' f_i = n_i / N,  N_i = cumulative n_i,  F_i = N_i / N
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Lower and upper limits.
+#' @param ni Frequency of each class.
+#' @return Data.frame with L_inf, L_sup, x_i, n_i, f_i, N_i, F_i, a_i, h_i.
+#' @export
 frequency_table_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Class marks, widths and total N
   class_marks <- (L_inf + L_sup) / 2
@@ -171,23 +178,27 @@ frequency_table_intervals <- function(L_inf, L_sup, ni) {
   Fi <- Ni / N
   # Step 3: Histogram heights h_i = n_i / a_i
   heights <- ni / widths
-  table_result <- data.frame(L_inf = L_inf, L_sup = L_sup, x_i = class_marks, n_i = ni,
-                             f_i = fi, N_i = Ni, F_i = Fi, a_i = widths, h_i = heights)
+  table_result <- data.frame(
+    L_inf = L_inf, L_sup = L_sup, x_i = class_marks, n_i = ni,
+    f_i = fi, N_i = Ni, F_i = Fi, a_i = widths, h_i = heights
+  )
   return(table_result)
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MEAN]  mean_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Arithmetic mean = centre of gravity of the data:
-#       mean = sum(n_i * x_i) / N        (N = sum(n_i))
-#   For grouped data use the class marks as x_i.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the mean.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Mean desc
+#'
+#' Arithmetic mean = centre of gravity of the data:
+#'
+#' @section Theory & Exam Note:
+#' Arithmetic mean = centre of gravity of the data:
+#' mean = sum(n_i * x_i) / N        (N = sum(n_i))
+#' For grouped data use the class marks as x_i.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the mean.
+#' @export
 mean_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -204,17 +215,19 @@ mean_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-RMS]  rms_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Root mean square (quadratic mean):
-#       RMS = sqrt( sum(n_i * x_i^2) / N )
-#   It links variance and mean:  s_n^2 = RMS^2 - mean^2.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the RMS.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' RMS desc
+#'
+#' Root mean square (quadratic mean):
+#'
+#' @section Theory & Exam Note:
+#' Root mean square (quadratic mean):
+#' RMS = sqrt( sum(n_i * x_i^2) / N )
+#' It links variance and mean:  s_n^2 = RMS^2 - mean^2.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the RMS.
+#' @export
 rms_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -232,17 +245,20 @@ rms_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MEDIAN-DISCRETE]  median_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
-#   (see quantile_discrete): D > 0 -> x_(E+1);  D = 0 -> (x_E + x_(E+1))/2.
-#   R's median() gives the same for raw data, but use this for tables.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the median.
-# DEPENDENCIES: quantile_discrete().
-# ---------------------------------------------------------------------
+#' Median desc
+#'
+#' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
+#'
+#' @section Theory & Exam Note:
+#' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
+#' (see quantile_discrete): D > 0 -> x_(E+1);  D = 0 -> (x_E + x_(E+1))/2.
+#' R's median() gives the same for raw data, but use this for tables.
+#' Dependencies: quantile_discrete().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the median.
+#' @export
 median_desc <- function(x, ni = NULL) {
   # Step 1: The median is the quantile of order 0.5
   median_x <- quantile_discrete(x, 0.5, ni)
@@ -250,17 +266,20 @@ median_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MEDIAN-CONTINUOUS]  median_continuous(L_inf, L_sup, ni)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Grouped data. Median class = first class with N_i >= N/2. Inside it,
-#   linear interpolation:
-#       Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : class limits.  ni : class frequencies.
-#   Returns one number: the median.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Median continuous
+#'
+#' Grouped data. Median class = first class with N_i >= N/2. Inside it,
+#'
+#' @section Theory & Exam Note:
+#' Grouped data. Median class = first class with N_i >= N/2. Inside it,
+#' linear interpolation:
+#' Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits.
+#' @param ni Class frequencies.
+#' @return One number: the median.
+#' @export
 median_continuous <- function(L_inf, L_sup, ni) {
   # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
   N <- sum(ni)
@@ -275,16 +294,20 @@ median_continuous <- function(L_inf, L_sup, ni) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MEDIAN-INTERVALS]  median_intervals(L_inf, L_sup, ni)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Same as median_continuous(): wrapper with the name used for grouped
-#   (interval) data.  Me = L_(i-1) + ((N/2 - N_(i-1)) / n_i) * a_i
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : class limits.  ni : class frequencies.
-#   Returns one number: the median.
-# DEPENDENCIES: median_continuous().
-# ---------------------------------------------------------------------
+#' Median intervals
+#'
+#' Same as median_continuous(): wrapper with the name used for grouped
+#'
+#' @section Theory & Exam Note:
+#' Same as median_continuous(): wrapper with the name used for grouped
+#' (interval) data.  Me = L_(i-1) + ((N/2 - N_(i-1)) / n_i) * a_i
+#' Dependencies: median_continuous().
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits.
+#' @param ni Class frequencies.
+#' @return One number: the median.
+#' @export
 median_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Linear interpolation for p = 0.5
   median_x <- median_continuous(L_inf, L_sup, ni)
@@ -292,24 +315,25 @@ median_intervals <- function(L_inf, L_sup, ni) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-QUANTILE-DISCRETE]  quantile_discrete(x, p, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Quantile of order p for raw data or a frequency table. UMA rule:
-#       compute c*N = E + D   (c = p, E = integer part, D = decimal part)
-#       D > 0  ->  Q_p = x_(E+1)
-#       D = 0  ->  Q_p = (x_E + x_(E+1)) / 2
-#   x_(k) = k-th smallest datum (data sorted, each x_i repeated n_i times).
-#   This is exactly R's quantile(..., type = 2), required by the exam
-#   rules (R's default type = 7 gives DIFFERENT values: never use it).
-#   Median: p = 0.5.  Quartiles: p = 0.25, 0.75.  Deciles, percentiles too.
-# INPUTS & OUTPUTS:
-#   x : raw data (or the values x_i if ni is given).
-#   p : one or several orders in [0, 1].
-#   ni : optional absolute frequencies (whole numbers).
-#   Returns a numeric vector (no names) with the quantile of each p.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Quantile discrete
+#'
+#' Quantile of order p for raw data or a frequency table. UMA rule:
+#'
+#' @section Theory & Exam Note:
+#' Quantile of order p for raw data or a frequency table. UMA rule:
+#' compute c*N = E + D   (c = p, E = integer part, D = decimal part)
+#' D > 0  ->  Q_p = x_(E+1)
+#' D = 0  ->  Q_p = (x_E + x_(E+1)) / 2
+#' x_(k) = k-th smallest datum (data sorted, each x_i repeated n_i times).
+#' This is exactly R's quantile(..., type = 2), required by the exam
+#' rules (R's default type = 7 gives DIFFERENT values: never use it).
+#' Median: p = 0.5.  Quartiles: p = 0.25, 0.75.  Deciles, percentiles too.
+#'
+#' @param x Raw data (or the values x_i if ni is given).
+#' @param p One or several orders in [0, 1].
+#' @param ni Optional absolute frequencies (whole numbers).
+#' @return A numeric vector (no names) with the quantile of each p.
+#' @export
 quantile_discrete <- function(x, p, ni = NULL) {
   # Step 1: Frequency table -> raw data (each x_i repeated n_i times)
   if (!is.null(ni)) x <- rep(x, ni)
@@ -319,20 +343,23 @@ quantile_discrete <- function(x, p, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-QUANTILE-CONTINUOUS]  quantile_continuous(L_inf, L_sup, ni, p)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Grouped data. Quantile class = first class with N_i >= p*N. Inside it
-#   interpolate linearly:
-#       Q_p = L_(i-1) + ( (p*N - N_(i-1)) / n_i ) * a_i
-#   L_(i-1) = lower limit, N_(i-1) = cumulative frequency of the previous
-#   class, n_i = frequency of the class, a_i = its width.
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : class limits.  ni : class frequencies.
-#   p : one or several orders in [0, 1].
-#   Returns a named vector with the quantiles.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Quantile continuous
+#'
+#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#'
+#' @section Theory & Exam Note:
+#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#' interpolate linearly:
+#' Q_p = L_(i-1) + ( (p*N - N_(i-1)) / n_i ) * a_i
+#' L_(i-1) = lower limit, N_(i-1) = cumulative frequency of the previous
+#' class, n_i = frequency of the class, a_i = its width.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits.
+#' @param ni Class frequencies.
+#' @param p One or several orders in [0, 1].
+#' @return A named vector with the quantiles.
+#' @export
 quantile_continuous <- function(L_inf, L_sup, ni, p) {
   # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
   N <- sum(ni)
@@ -351,16 +378,18 @@ quantile_continuous <- function(L_inf, L_sup, ni, p) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MODE]  mode_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Mode = value(s) with the highest frequency. If several values share
-#   the maximum frequency the distribution is multimodal: ALL are returned.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns a numeric vector with every mode (sorted).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Mode desc
+#'
+#' Mode = value(s) with the highest frequency. If several values share
+#'
+#' @section Theory & Exam Note:
+#' Mode = value(s) with the highest frequency. If several values share
+#' the maximum frequency the distribution is multimodal: ALL are returned.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return A numeric vector with every mode (sorted).
+#' @export
 mode_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -375,20 +404,23 @@ mode_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MODE-INTERVALS]  mode_intervals(L_inf, L_sup, ni)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
-#   highest n_i when the widths are different). Inside it:
-#       Mo = L_(i-1) + d1 / (d1 + d2) * a_i
-#       d1 = h_i - h_(i-1)      d2 = h_i - h_(i+1)
-#   Outside the table the heights are 0. Several classes with the same
-#   maximum height give several modes.
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : class limits (in increasing order).  ni : frequencies.
-#   Returns a numeric vector with the mode(s).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Mode intervals
+#'
+#' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
+#'
+#' @section Theory & Exam Note:
+#' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
+#' highest n_i when the widths are different). Inside it:
+#' Mo = L_(i-1) + d1 / (d1 + d2) * a_i
+#' d1 = h_i - h_(i-1)      d2 = h_i - h_(i+1)
+#' Outside the table the heights are 0. Several classes with the same
+#' maximum height give several modes.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits (in increasing order).
+#' @param ni Frequencies.
+#' @return A numeric vector with the mode(s).
+#' @export
 mode_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Widths and heights h_i = n_i / a_i
   widths <- L_sup - L_inf
@@ -407,17 +439,19 @@ mode_intervals <- function(L_inf, L_sup, ni) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-VARIANCE]  var_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Variance = average squared distance to the mean, dividing STRICTLY by N:
-#       s_n^2 = sum( n_i * (x_i - mean)^2 ) / N  =  RMS^2 - mean^2
-#   R's var() divides by N - 1: do not use it here.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the variance.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Variance desc
+#'
+#' Variance = average squared distance to the mean, dividing STRICTLY by N:
+#'
+#' @section Theory & Exam Note:
+#' Variance = average squared distance to the mean, dividing STRICTLY by N:
+#' s_n^2 = sum( n_i * (x_i - mean)^2 ) / N  =  RMS^2 - mean^2
+#' R's var() divides by N - 1: do not use it here.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the variance.
+#' @export
 var_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -435,17 +469,19 @@ var_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-SD]  sd_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Standard deviation = square root of the variance that divides by N:
-#       s_n = sqrt( sum( n_i * (x_i - mean)^2 ) / N )
-#   Same units as the data. R's sd() divides by N - 1: do not use it.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the standard deviation.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' SD desc
+#'
+#' Standard deviation = square root of the variance that divides by N:
+#'
+#' @section Theory & Exam Note:
+#' Standard deviation = square root of the variance that divides by N:
+#' s_n = sqrt( sum( n_i * (x_i - mean)^2 ) / N )
+#' Same units as the data. R's sd() divides by N - 1: do not use it.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the standard deviation.
+#' @export
 sd_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -464,17 +500,19 @@ sd_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-QUASI-VARIANCE]  quasi_variance(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Quasi-variance (sample variance) divides by N - 1:
-#       s^2 = sum( n_i * (x_i - mean)^2 ) / (N - 1) = N / (N - 1) * s_n^2
-#   For raw data it equals R's var().
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the quasi-variance (N >= 2).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Quasi variance
+#'
+#' Quasi-variance (sample variance) divides by N - 1:
+#'
+#' @section Theory & Exam Note:
+#' Quasi-variance (sample variance) divides by N - 1:
+#' s^2 = sum( n_i * (x_i - mean)^2 ) / (N - 1) = N / (N - 1) * s_n^2
+#' For raw data it equals R's var().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the quasi-variance (N >= 2).
+#' @export
 quasi_variance <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -492,18 +530,20 @@ quasi_variance <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-CV]  cv_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Coefficient of variation = relative dispersion, without units:
-#       CV = s_n / |mean|
-#   It compares the dispersion of variables with different units.
-#   Meaningless if the mean is 0. Multiply by 100 for a percentage.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the CV.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' CV desc
+#'
+#' Coefficient of variation = relative dispersion, without units:
+#'
+#' @section Theory & Exam Note:
+#' Coefficient of variation = relative dispersion, without units:
+#' CV = s_n / |mean|
+#' It compares the dispersion of variables with different units.
+#' Meaningless if the mean is 0. Multiply by 100 for a percentage.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the CV.
+#' @export
 cv_desc <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -522,16 +562,18 @@ cv_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-ZSCORE]  z_score(x)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Standardised value = number of standard deviations from the mean:
-#       z_i = (x_i - mean) / s_n          (s_n divides by N)
-#   The z values have mean 0 and variance 1.
-# INPUTS & OUTPUTS:
-#   x : raw data.  Returns a vector with the z value of each datum.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Z score
+#'
+#' Standardised value = number of standard deviations from the mean:
+#'
+#' @section Theory & Exam Note:
+#' Standardised value = number of standard deviations from the mean:
+#' z_i = (x_i - mean) / s_n          (s_n divides by N)
+#' The z values have mean 0 and variance 1.
+#'
+#' @param x Raw data.
+#' @return A vector with the z value of each datum.
+#' @export
 z_score <- function(x) {
   # Step 1: Sample mean
   mean_x <- sum(x) / length(x)
@@ -543,16 +585,18 @@ z_score <- function(x) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-RANGE]  range_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Range = distance between the extremes:  R = max(x) - min(x)
-#   (only values with frequency > 0 count).
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: the range.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Range desc
+#'
+#' Range = distance between the extremes:  R = max(x) - min(x)
+#'
+#' @section Theory & Exam Note:
+#' Range = distance between the extremes:  R = max(x) - min(x)
+#' (only values with frequency > 0 count).
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the range.
+#' @export
 range_desc <- function(x, ni = NULL) {
   # Step 1: Keep the values that really appear
   if (!is.null(ni)) x <- x[ni > 0]
@@ -562,17 +606,20 @@ range_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-IQR]  iqr_desc(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Interquartile range = length of the interval with the central 50%:
-#       IQR = Q3 - Q1
-#   Q1 and Q3 use the UMA rule c*N = E + D (R's IQR() uses another rule).
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: Q3 - Q1.
-# DEPENDENCIES: quantile_discrete().
-# ---------------------------------------------------------------------
+#' IQR desc
+#'
+#' Interquartile range = length of the interval with the central 50%:
+#'
+#' @section Theory & Exam Note:
+#' Interquartile range = length of the interval with the central 50%:
+#' IQR = Q3 - Q1
+#' Q1 and Q3 use the UMA rule c*N = E + D (R's IQR() uses another rule).
+#' Dependencies: quantile_discrete().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: Q3 - Q1.
+#' @export
 iqr_desc <- function(x, ni = NULL) {
   # Step 1: First and third quartiles
   quartiles <- quantile_discrete(x, c(0.25, 0.75), ni)
@@ -582,17 +629,20 @@ iqr_desc <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-DESTANDARIZE-Z]  destandarizar_z(z_score, mean_x, sd_x)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Inverse of z = (X - mean) / s_n :
-#       X = mean_x + z_score * sd_x
-#   Use it when the exam gives the z value and asks for the original datum.
-# INPUTS & OUTPUTS:
-#   z_score : standardised value(s).  mean_x, sd_x : mean and standard
-#   deviation of the original variable.  Returns the original value(s).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Destandarizar z
+#'
+#' Inverse of z = (X - mean) / s_n :
+#'
+#' @section Theory & Exam Note:
+#' Inverse of z = (X - mean) / s_n :
+#' X = mean_x + z_score * sd_x
+#' Use it when the exam gives the z value and asks for the original datum.
+#'
+#' @param z_score Standardised value(s).
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param sd_x Mean and standard deviation of the original variable.
+#' @return The original value(s).
+#' @export
 destandarizar_z <- function(z_score, mean_x, sd_x) {
   # Step 1: X = mean + z * sd
   original_values <- mean_x + z_score * sd_x
@@ -600,19 +650,23 @@ destandarizar_z <- function(z_score, mean_x, sd_x) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-LINEAR-TRANSFORM]  transform_linear_variable(mean_x, var_x, a, b)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Linear change of variable  Y = a*X + b :
-#       mean_Y = a * mean_X + b       (the mean feels a and b)
-#       var_Y  = a^2 * var_X          (the variance ignores b: a shift does
-#                                      not change the dispersion)
-#       s_Y    = |a| * s_X
-# INPUTS & OUTPUTS:
-#   mean_x, var_x : mean and variance of X.  a, b : coefficients.
-#   Returns list(mean_y, var_y, sd_y).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Transform linear variable
+#'
+#' Linear change of variable  Y = a*X + b :
+#'
+#' @section Theory & Exam Note:
+#' Linear change of variable  Y = a*X + b :
+#' mean_Y = a * mean_X + b       (the mean feels a and b)
+#' var_Y  = a^2 * var_X          (the variance ignores b: a shift does
+#' not change the dispersion)
+#' s_Y    = |a| * s_X
+#'
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param var_x Mean and variance of X.
+#' @param a Lower bound or first parameter.
+#' @param b Coefficients.
+#' @return List(mean_y, var_y, sd_y).
+#' @export
 transform_linear_variable <- function(mean_x, var_x, a, b) {
   # Step 1: New mean
   mean_y <- a * mean_x + b
@@ -623,25 +677,26 @@ transform_linear_variable <- function(mean_x, var_x, a, b) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-SYMMETRY]  check_symmetry_criteria(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Three classical criteria to judge the shape of a distribution:
-#   1) mean vs median vs mode: all equal -> symmetric; mean > median
-#      (> mode) -> positive asymmetry (long right tail); mean < median
-#      (< mode) -> negative asymmetry (long left tail).
-#   2) quartiles: compare (Q3 - Me) with (Me - Q1); Q3 - Me bigger ->
-#      positive asymmetry.
-#   3) Fisher skewness g1 = mu_3 / s_n^3: 0 symmetric, > 0 positive,
-#      < 0 negative.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns list(mean, median, modes, Q1, Q3, Q3_minus_Me, Me_minus_Q1,
-#   g1, criterion_mean_median, criterion_mean_mode, criterion_quartiles,
-#   criterion_fisher); the last four are texts.
-# DEPENDENCIES: mean_desc(), median_desc(), mode_desc(),
-#   quantile_discrete(), skewness_fisher().
-# ---------------------------------------------------------------------
+#' Check symmetry criteria
+#'
+#' Three classical criteria to judge the shape of a distribution:
+#'
+#' @section Theory & Exam Note:
+#' Three classical criteria to judge the shape of a distribution:
+#' 1) mean vs median vs mode: all equal -> symmetric; mean > median
+#' (> mode) -> positive asymmetry (long right tail); mean < median
+#' (< mode) -> negative asymmetry (long left tail).
+#' 2) quartiles: compare (Q3 - Me) with (Me - Q1); Q3 - Me bigger ->
+#' positive asymmetry.
+#' 3) Fisher skewness g1 = mu_3 / s_n^3: 0 symmetric, > 0 positive,
+#' < 0 negative.
+#' Dependencies: mean_desc(), median_desc(), mode_desc(),
+#' quantile_discrete(), skewness_fisher().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return List(mean, median, modes, Q1, Q3, Q3_minus_Me, Me_minus_Q1, g1, criterion_mean_median, criterion_mean_mode, criterion_quartiles, criterion_fisher); the last four are texts.
+#' @export
 check_symmetry_criteria <- function(x, ni = NULL) {
   # Step 1: Mean, median, mode(s), quartiles and Fisher skewness
   mean_x <- mean_desc(x, ni)
@@ -654,26 +709,31 @@ check_symmetry_criteria <- function(x, ni = NULL) {
   verdict <- function(d) if (abs(d) < 1e-9) "symmetric" else if (d > 0) "positive asymmetry" else "negative asymmetry"
   # Step 3: Apply the three criteria (the mode is used only if it is unique)
   mean_vs_mode <- if (length(modes) == 1) verdict(mean_x - modes) else "several modes: not applicable"
-  return(list(mean = mean_x, median = median_x, modes = modes, Q1 = q1, Q3 = q3,
-              Q3_minus_Me = q3 - median_x, Me_minus_Q1 = median_x - q1, g1 = g1,
-              criterion_mean_median = verdict(mean_x - median_x),
-              criterion_mean_mode = mean_vs_mode,
-              criterion_quartiles = verdict((q3 - median_x) - (median_x - q1)),
-              criterion_fisher = verdict(g1)))
+  return(list(
+    mean = mean_x, median = median_x, modes = modes, Q1 = q1, Q3 = q3,
+    Q3_minus_Me = q3 - median_x, Me_minus_Q1 = median_x - q1, g1 = g1,
+    criterion_mean_median = verdict(mean_x - median_x),
+    criterion_mean_mode = mean_vs_mode,
+    criterion_quartiles = verdict((q3 - median_x) - (median_x - q1)),
+    criterion_fisher = verdict(g1)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MOMENTS-ORDINARY]  ordinary_moments(x, order = 1:4, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Ordinary moment (about the origin) of order k:
-#       m_k = sum( n_i * x_i^k ) / N
-#   m_1 = mean,  m_2 = RMS^2.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  order : orders k wanted.
-#   ni : optional frequencies.  Returns a named vector (m_1, m_2, ...).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Ordinary moments
+#'
+#' Ordinary moment (about the origin) of order k:
+#'
+#' @section Theory & Exam Note:
+#' Ordinary moment (about the origin) of order k:
+#' m_k = sum( n_i * x_i^k ) / N
+#' m_1 = mean,  m_2 = RMS^2.
+#'
+#' @param x Raw data (or values x_i).
+#' @param order Orders k wanted.
+#' @param ni Optional frequencies.
+#' @return A named vector (m_1, m_2, ...).
+#' @export
 ordinary_moments <- function(x, order = 1:4, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -691,18 +751,21 @@ ordinary_moments <- function(x, order = 1:4, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-MOMENTS-CENTRAL]  central_moments(x, order = 2:4, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Central moment (about the mean) of order k:
-#       mu_k = sum( n_i * (x_i - mean)^k ) / N
-#   mu_1 = 0,  mu_2 = variance (divides by N); mu_3 and mu_4 give
-#   skewness and kurtosis.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  order : orders k wanted.
-#   ni : optional frequencies.  Returns a named vector (mu_2, mu_3, ...).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Central moments
+#'
+#' Central moment (about the mean) of order k:
+#'
+#' @section Theory & Exam Note:
+#' Central moment (about the mean) of order k:
+#' mu_k = sum( n_i * (x_i - mean)^k ) / N
+#' mu_1 = 0,  mu_2 = variance (divides by N); mu_3 and mu_4 give
+#' skewness and kurtosis.
+#'
+#' @param x Raw data (or values x_i).
+#' @param order Orders k wanted.
+#' @param ni Optional frequencies.
+#' @return A named vector (mu_2, mu_3, ...).
+#' @export
 central_moments <- function(x, order = 2:4, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -723,17 +786,19 @@ central_moments <- function(x, order = 2:4, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-SKEWNESS-G1]  skewness_fisher(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Fisher coefficient of skewness (asymmetry):
-#       g1 = mu_3 / s_n^3        with s_n = sqrt(mu_2) (divides by N)
-#   g1 = 0 symmetric; g1 > 0 long right tail; g1 < 0 long left tail.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: g1.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Skewness fisher
+#'
+#' Fisher coefficient of skewness (asymmetry):
+#'
+#' @section Theory & Exam Note:
+#' Fisher coefficient of skewness (asymmetry):
+#' g1 = mu_3 / s_n^3        with s_n = sqrt(mu_2) (divides by N)
+#' g1 = 0 symmetric; g1 > 0 long right tail; g1 < 0 long left tail.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: g1.
+#' @export
 skewness_fisher <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -753,18 +818,20 @@ skewness_fisher <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-KURTOSIS-G2]  kurtosis_fisher(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Fisher coefficient of kurtosis (peakedness compared with the normal):
-#       g2 = mu_4 / s_n^4 - 3
-#   g2 = 0 mesokurtic (normal-like); g2 > 0 leptokurtic (sharper);
-#   g2 < 0 platykurtic (flatter).
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns one number: g2.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Kurtosis fisher
+#'
+#' Fisher coefficient of kurtosis (peakedness compared with the normal):
+#'
+#' @section Theory & Exam Note:
+#' Fisher coefficient of kurtosis (peakedness compared with the normal):
+#' g2 = mu_4 / s_n^4 - 3
+#' g2 = 0 mesokurtic (normal-like); g2 > 0 leptokurtic (sharper);
+#' g2 < 0 platykurtic (flatter).
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: g2.
+#' @export
 kurtosis_fisher <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
   if (is.null(ni)) {
@@ -784,20 +851,22 @@ kurtosis_fisher <- function(x, ni = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP1-OUTLIERS-IQR]  outliers_iqr(x, ni = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Tukey fences built with the quartiles (UMA rule) and IQR = Q3 - Q1:
-#       moderate outlier: outside [Q1 - 1.5*IQR , Q3 + 1.5*IQR]
-#       extreme outlier : outside [Q1 - 3*IQR   , Q3 + 3*IQR]
-#   "moderate" holds the data beyond the inner fences but NOT beyond the
-#   outer fences; "extreme" holds the data beyond the outer fences.
-# INPUTS & OUTPUTS:
-#   x : raw data (or values x_i).  ni : optional frequencies.
-#   Returns list(Q1, Q3, IQR, moderate_fences, extreme_fences, moderate,
-#   extreme); fences are c(lower, upper).
-# DEPENDENCIES: quantile_discrete().
-# ---------------------------------------------------------------------
+#' Outliers IQR
+#'
+#' Tukey fences built with the quartiles (UMA rule) and IQR = Q3 - Q1:
+#'
+#' @section Theory & Exam Note:
+#' Tukey fences built with the quartiles (UMA rule) and IQR = Q3 - Q1:
+#' moderate outlier: outside [Q1 - 1.5*IQR , Q3 + 1.5*IQR]
+#' extreme outlier : outside [Q1 - 3*IQR   , Q3 + 3*IQR]
+#' "moderate" holds the data beyond the inner fences but NOT beyond the
+#' outer fences; "extreme" holds the data beyond the outer fences.
+#' Dependencies: quantile_discrete().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return List(Q1, Q3, IQR, moderate_fences, extreme_fences, moderate, extreme); fences are c(lower, upper).
+#' @export
 outliers_iqr <- function(x, ni = NULL) {
   # Step 1: Quartiles and IQR
   quartiles <- quantile_discrete(x, c(0.25, 0.75), ni)
@@ -810,27 +879,29 @@ outliers_iqr <- function(x, ni = NULL) {
   # Step 4: Extreme = beyond the outer fences; moderate = beyond the inner ones only
   is_extreme <- data_values < extreme_fences[1] | data_values > extreme_fences[2]
   is_moderate <- (data_values < moderate_fences[1] | data_values > moderate_fences[2]) & !is_extreme
-  return(list(Q1 = quartiles[1], Q3 = quartiles[2], IQR = iqr_x,
-              moderate_fences = moderate_fences, extreme_fences = extreme_fences,
-              moderate = data_values[is_moderate], extreme = data_values[is_extreme]))
+  return(list(
+    Q1 = quartiles[1], Q3 = quartiles[2], IQR = iqr_x,
+    moderate_fences = moderate_fences, extreme_fences = extreme_fences,
+    moderate = data_values[is_moderate], extreme = data_values[is_extreme]
+  ))
 }
 
 
-# =====================================================================
-# BLOCK 2: BIVARIATE STATISTICS & REGRESSION (CHAPTER 2)
-# =====================================================================
+### BLOCK 2: BIVARIATE STATISTICS & REGRESSION (CHAPTER 2)
 
-# ---------------------------------------------------------------------
-# [CAP2-CONTINGENCY-TABLE]  contingency_table(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Double-entry table of absolute frequencies: n_ij = number of pairs
-#   with X = x_i and Y = y_j. Rows = values of X, columns = values of Y,
-#   both in increasing order.
-# INPUTS & OUTPUTS:
-#   x, y : two raw vectors of the same length (paired observations).
-#   Returns a matrix n_ij with dimnames X and Y.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Contingency table
+#'
+#' Double-entry table of absolute frequencies: n_ij = number of pairs
+#'
+#' @section Theory & Exam Note:
+#' Double-entry table of absolute frequencies: n_ij = number of pairs
+#' with X = x_i and Y = y_j. Rows = values of X, columns = values of Y,
+#' both in increasing order.
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Two raw vectors of the same length (paired observations).
+#' @return A matrix n_ij with dimnames X and Y.
+#' @export
 contingency_table <- function(x, y) {
   # Step 1: Count how many times each pair (x_i, y_j) appears
   counts <- table(X = x, Y = y)
@@ -840,19 +911,21 @@ contingency_table <- function(x, y) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-TABLE-FROM-VECTOR]  table_from_vector(x, NRows)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   No formula: builds the table n_ij from the frequencies copied from the
-#   exam ROW BY ROW (first row of the table first). Rows are named 1, 2,
-#   3... and columns 1, 2, 3...  To use the real values of X and Y rename:
-#       rownames(tab) <- c(1, 2, 3)      colnames(tab) <- c(10, 20)
-#   table_to_vectors() reads those names as the values of X and Y.
-# INPUTS & OUTPUTS:
-#   x : frequencies in reading order.  NRows : number of rows of the table.
-#   Returns a matrix with dimnames X and Y.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Table from vector
+#'
+#' No formula: builds the table n_ij from the frequencies copied from the
+#'
+#' @section Theory & Exam Note:
+#' No formula: builds the table n_ij from the frequencies copied from the
+#' exam ROW BY ROW (first row of the table first). Rows are named 1, 2,
+#' 3... and columns 1, 2, 3...  To use the real values of X and Y rename:
+#' rownames(tab) <- c(1, 2, 3)      colnames(tab) <- c(10, 20)
+#' table_to_vectors() reads those names as the values of X and Y.
+#'
+#' @param x Frequencies in reading order.
+#' @param NRows Number of rows of the table.
+#' @return A matrix with dimnames X and Y.
+#' @export
 table_from_vector <- function(x, NRows) {
   # Step 1: Fill the matrix row by row
   tab_matrix <- matrix(x, nrow = NRows, byrow = TRUE)
@@ -862,24 +935,24 @@ table_from_vector <- function(x, NRows) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-TABLE-TO-VECTORS]  table_to_vectors(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Inverse of the table: each pair (x_i, y_j) is repeated n_ij times, so X
-#   and Y become two raw paired vectors that can be used in every
-#   regression / correlation function. The values x_i and y_j are the
-#   row / column NAMES of the table (they must be numbers).
-#   Alternative with weights (no expansion): one row per cell,
-#       x_cells <- rep(res$x_i, each = ncol(res$n_ij))
-#       y_cells <- rep(res$y_j, times = nrow(res$n_ij))
-#       w_cells <- as.vector(t(res$n_ij))
-#   and use w = w_cells in regression_custom_linear() / covariance_desc().
-# INPUTS & OUTPUTS:
-#   tab : table of whole-number frequencies n_ij.
-#   Returns list(X, Y, x_i, y_j, n_ij): expanded vectors, values of the
-#   rows and columns, and the table as a matrix.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Table to vectors
+#'
+#' Inverse of the table: each pair (x_i, y_j) is repeated n_ij times, so X
+#'
+#' @section Theory & Exam Note:
+#' Inverse of the table: each pair (x_i, y_j) is repeated n_ij times, so X
+#' and Y become two raw paired vectors that can be used in every
+#' regression / correlation function. The values x_i and y_j are the
+#' row / column NAMES of the table (they must be numbers).
+#' Alternative with weights (no expansion): one row per cell,
+#' x_cells <- rep(res$x_i, each = ncol(res$n_ij))
+#' y_cells <- rep(res$y_j, times = nrow(res$n_ij))
+#' w_cells <- as.vector(t(res$n_ij))
+#' and use w = w_cells in regression_custom_linear() / covariance_desc().
+#'
+#' @param tab Table of whole-number frequencies n_ij.
+#' @return List(X, Y, x_i, y_j, n_ij): expanded vectors, values of the rows and columns, and the table as a matrix.
+#' @export
 table_to_vectors <- function(tab) {
   # Step 1: Plain matrix and values of X (row names) and Y (column names)
   n_ij <- unclass(as.matrix(tab))
@@ -894,17 +967,18 @@ table_to_vectors <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-MARGINALS]  marginal_distributions(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Marginal distributions = totals of rows and columns:
-#       n_i. = sum_j n_ij  (distribution of X)    f_i. = n_i. / N
-#       n_.j = sum_i n_ij  (distribution of Y)    f_.j = n_.j / N
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij.
-#   Returns list(N, X_abs, Y_abs, X_rel, Y_rel).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Marginal distributions
+#'
+#' Marginal distributions = totals of rows and columns:
+#'
+#' @section Theory & Exam Note:
+#' Marginal distributions = totals of rows and columns:
+#' n_i. = sum_j n_ij  (distribution of X)    f_i. = n_i. / N
+#' n_.j = sum_i n_ij  (distribution of Y)    f_.j = n_.j / N
+#'
+#' @param tab Table of frequencies n_ij.
+#' @return List(N, X_abs, Y_abs, X_rel, Y_rel).
+#' @export
 marginal_distributions <- function(tab) {
   # Step 1: Plain matrix and total N
   n_ij <- unclass(as.matrix(tab))
@@ -913,22 +987,25 @@ marginal_distributions <- function(tab) {
   x_absolute <- rowSums(n_ij)
   y_absolute <- colSums(n_ij)
   # Step 3: Marginal relative frequencies f_i. and f_.j
-  return(list(N = N, X_abs = x_absolute, Y_abs = y_absolute,
-              X_rel = x_absolute / N, Y_rel = y_absolute / N))
+  return(list(
+    N = N, X_abs = x_absolute, Y_abs = y_absolute,
+    X_rel = x_absolute / N, Y_rel = y_absolute / N
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-CONDITIONALS]  conditional_distributions(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Conditional distribution = one row (or column) divided by its total:
-#       Y | X = x_i :  f(y_j | x_i) = n_ij / n_i.     (each ROW sums to 1)
-#       X | Y = y_j :  f(x_i | y_j) = n_ij / n_.j     (each COLUMN sums to 1)
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij (no empty row or column).
-#   Returns list(Y_given_X, X_given_Y): two matrices of relative frequencies.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Conditional distributions
+#'
+#' Conditional distribution = one row (or column) divided by its total:
+#'
+#' @section Theory & Exam Note:
+#' Conditional distribution = one row (or column) divided by its total:
+#' Y | X = x_i :  f(y_j | x_i) = n_ij / n_i.     (each ROW sums to 1)
+#' X | Y = y_j :  f(x_i | y_j) = n_ij / n_.j     (each COLUMN sums to 1)
+#'
+#' @param tab Table of frequencies n_ij (no empty row or column).
+#' @return List(Y_given_X, X_given_Y): two matrices of relative frequencies.
+#' @export
 conditional_distributions <- function(tab) {
   # Step 1: Plain matrix, row totals n_i. and column totals n_.j
   n_ij <- unclass(as.matrix(tab))
@@ -941,17 +1018,18 @@ conditional_distributions <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-EXPECTED-FREQ]  expected_frequencies(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Frequencies the table WOULD have if X and Y were independent:
-#       e_ij = n_i. * n_.j / N
-#   They keep the same marginal totals as the observed table.
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij.
-#   Returns a matrix of expected frequencies e_ij.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Expected frequencies
+#'
+#' Frequencies the table WOULD have if X and Y were independent:
+#'
+#' @section Theory & Exam Note:
+#' Frequencies the table WOULD have if X and Y were independent:
+#' e_ij = n_i. * n_.j / N
+#' They keep the same marginal totals as the observed table.
+#'
+#' @param tab Table of frequencies n_ij.
+#' @return A matrix of expected frequencies e_ij.
+#' @export
 expected_frequencies <- function(tab) {
   # Step 1: Plain matrix, totals and N
   n_ij <- unclass(as.matrix(tab))
@@ -963,19 +1041,20 @@ expected_frequencies <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-INDEPENDENCE]  is_independent(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   X and Y are independent when the joint relative frequency is the
-#   product of the marginals in EVERY cell:
-#       f_ij = f_i. * f_.j     for all i, j
-#   (equivalently n_ij = e_ij, or chi-square = 0). One failing cell is
-#   enough to say "NOT independent".
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij.
-#   Returns TRUE or FALSE (compared with a tiny numerical tolerance).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Is independent
+#'
+#' X and Y are independent when the joint relative frequency is the
+#'
+#' @section Theory & Exam Note:
+#' X and Y are independent when the joint relative frequency is the
+#' product of the marginals in EVERY cell:
+#' f_ij = f_i. * f_.j     for all i, j
+#' (equivalently n_ij = e_ij, or chi-square = 0). One failing cell is
+#' enough to say "NOT independent".
+#'
+#' @param tab Table of frequencies n_ij.
+#' @return TRUE or FALSE (compared with a tiny numerical tolerance).
+#' @export
 is_independent <- function(tab) {
   # Step 1: Plain matrix and total N
   n_ij <- unclass(as.matrix(tab))
@@ -989,17 +1068,18 @@ is_independent <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-CHI-SQUARE]  chi_square(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Distance between the observed table and the independence table:
-#       X^2 = sum_ij ( n_ij - e_ij )^2 / e_ij       e_ij = n_i. * n_.j / N
-#   X^2 = 0 <=> independence; the bigger X^2, the stronger the association.
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij (no empty row or column).
-#   Returns one number: the chi-square statistic.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Chi square
+#'
+#' Distance between the observed table and the independence table:
+#'
+#' @section Theory & Exam Note:
+#' Distance between the observed table and the independence table:
+#' X^2 = sum_ij ( n_ij - e_ij )^2 / e_ij       e_ij = n_i. * n_.j / N
+#' X^2 = 0 <=> independence; the bigger X^2, the stronger the association.
+#'
+#' @param tab Table of frequencies n_ij (no empty row or column).
+#' @return One number: the chi-square statistic.
+#' @export
 chi_square <- function(tab) {
   # Step 1: Observed frequencies
   observed <- unclass(as.matrix(tab))
@@ -1011,18 +1091,20 @@ chi_square <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-CONTINGENCY-C]  contingency_coefficient_C(tab)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Pearson contingency coefficient: chi-square rescaled to [0, 1):
-#       C = sqrt( X^2 / (X^2 + N) )
-#   C = 0 -> independence; close to 1 -> strong association (it never
-#   reaches exactly 1).
-# INPUTS & OUTPUTS:
-#   tab : table of frequencies n_ij (no empty row or column).
-#   Returns one number: C.
-# DEPENDENCIES: none (chi-square is computed inside).
-# ---------------------------------------------------------------------
+#' Contingency coefficient C
+#'
+#' Pearson contingency coefficient: chi-square rescaled to [0, 1):
+#'
+#' @section Theory & Exam Note:
+#' Pearson contingency coefficient: chi-square rescaled to [0, 1):
+#' C = sqrt( X^2 / (X^2 + N) )
+#' C = 0 -> independence; close to 1 -> strong association (it never
+#' reaches exactly 1).
+#' Dependencies: none (chi-square is computed inside).
+#'
+#' @param tab Table of frequencies n_ij (no empty row or column).
+#' @return One number: C.
+#' @export
 contingency_coefficient_C <- function(tab) {
   # Step 1: Observed frequencies and total N
   observed <- unclass(as.matrix(tab))
@@ -1036,20 +1118,23 @@ contingency_coefficient_C <- function(tab) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-COVARIANCE]  covariance_desc(x, y, w = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Joint variation of two variables, dividing STRICTLY by N:
-#       s_xy = sum( w_i * (x_i - mean_x) * (y_i - mean_y) ) / N
-#            = mean(x*y) - mean_x * mean_y
-#   w_i = frequency of the pair (1 for raw data), N = sum(w_i).
-#   s_xy > 0 direct relation; s_xy < 0 inverse relation.
-#   R's cov() divides by N - 1: do not use it.
-# INPUTS & OUTPUTS:
-#   x, y : paired values.  w : optional frequency of each pair.
-#   Returns one number: the covariance.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Covariance desc
+#'
+#' Joint variation of two variables, dividing STRICTLY by N:
+#'
+#' @section Theory & Exam Note:
+#' Joint variation of two variables, dividing STRICTLY by N:
+#' s_xy = sum( w_i * (x_i - mean_x) * (y_i - mean_y) ) / N
+#' = mean(x*y) - mean_x * mean_y
+#' w_i = frequency of the pair (1 for raw data), N = sum(w_i).
+#' s_xy > 0 direct relation; s_xy < 0 inverse relation.
+#' R's cov() divides by N - 1: do not use it.
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired values.
+#' @param w Optional frequency of each pair.
+#' @return One number: the covariance.
+#' @export
 covariance_desc <- function(x, y, w = NULL) {
   # Step 1: Frequencies (all 1 for raw data) and total N
   if (is.null(w)) w <- rep(1, length(x))
@@ -1063,17 +1148,20 @@ covariance_desc <- function(x, y, w = NULL) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-CORR-PEARSON]  correlation_pearson(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Linear correlation coefficient (between -1 and 1):
-#       r = s_xy / ( s_x * s_y )       (all of them divide by N)
-#   r^2 = coefficient of determination of the linear regression.
-#   |r| = 1 perfect straight line; r = 0 no LINEAR relation.
-# INPUTS & OUTPUTS:
-#   x, y : paired raw data.  Returns one number: r.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Correlation pearson
+#'
+#' Linear correlation coefficient (between -1 and 1):
+#'
+#' @section Theory & Exam Note:
+#' Linear correlation coefficient (between -1 and 1):
+#' r = s_xy / ( s_x * s_y )       (all of them divide by N)
+#' r^2 = coefficient of determination of the linear regression.
+#' |r| = 1 perfect straight line; r = 0 no LINEAR relation.
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired raw data.
+#' @return One number: r.
+#' @export
 correlation_pearson <- function(x, y) {
   # Step 1: Means
   mean_x <- mean(x)
@@ -1088,19 +1176,22 @@ correlation_pearson <- function(x, y) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-CORR-SPEARMAN]  correlation_spearman(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Rank correlation: Pearson's r computed on the RANKS (rank 1 = smallest;
-#   ties get the AVERAGE of their positions, which is what base R rank()
-#   does). Without ties:
-#       rho = 1 - 6 * sum(d_i^2) / ( N * (N^2 - 1) ),  d_i = rank(x_i) - rank(y_i)
-#   With ties the formula above is not exact, but cor(rank(x), rank(y))
-#   always is. It measures any monotonic relation.
-# INPUTS & OUTPUTS:
-#   x, y : paired raw data.  Returns one number: rho.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Correlation spearman
+#'
+#' Rank correlation: Pearson's r computed on the RANKS (rank 1 = smallest;
+#'
+#' @section Theory & Exam Note:
+#' Rank correlation: Pearson's r computed on the RANKS (rank 1 = smallest;
+#' ties get the AVERAGE of their positions, which is what base R rank()
+#' does). Without ties:
+#' rho = 1 - 6 * sum(d_i^2) / ( N * (N^2 - 1) ),  d_i = rank(x_i) - rank(y_i)
+#' With ties the formula above is not exact, but cor(rank(x), rank(y))
+#' always is. It measures any monotonic relation.
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired raw data.
+#' @return One number: rho.
+#' @export
 correlation_spearman <- function(x, y) {
   # Step 1: Pearson correlation of the ranks (ties get the average rank)
   rho <- cor(rank(x), rank(y))
@@ -1121,19 +1212,22 @@ correlation_spearman <- function(x, y) {
 #   * DEPENDENCIES: trunc_4() (it is used in $equation).
 # ---------------------------------------------------------------------
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-Y-ON-X]  regression_Y_on_X(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Least-squares line that predicts Y from X:   y = a + b*x
-#       b = s_xy / s_x^2            (slope; both divided by N)
-#       a = mean_y - b * mean_x     (the line passes through the centre of
-#                                    gravity (mean_x, mean_y))
-#   R2 = r^2 for a straight line.
-# INPUTS & OUTPUTS:
-#   x, y : paired raw data.
-#   Returns list(a, b, SSE, MSE, RMSE, R2, equation, predict).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression Y on X
+#'
+#' Least-squares line that predicts Y from X:   y = a + b*x
+#'
+#' @section Theory & Exam Note:
+#' Least-squares line that predicts Y from X:   y = a + b*x
+#' b = s_xy / s_x^2            (slope; both divided by N)
+#' a = mean_y - b * mean_x     (the line passes through the centre of
+#' gravity (mean_x, mean_y))
+#' R2 = r^2 for a straight line.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired raw data.
+#' @return List(a, b, SSE, MSE, RMSE, R2, equation, predict).
+#' @export
 regression_Y_on_X <- function(x, y) {
   # Step 1: N, means, covariance and variances (all divide by N)
   N <- length(x)
@@ -1153,34 +1247,37 @@ regression_Y_on_X <- function(x, y) {
   R2 <- 1 - MSE / var_y
   equation <- sprintf("y = %.4f + (%.4f)*x", trunc_4(a), trunc_4(b))
   predict_function <- function(x_new) a + b * x_new
-  return(list(a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-X-ON-Y]  regression_X_on_Y(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Least-squares line that predicts X from Y:   x = a + b*y
-#       b = s_xy / s_y^2            a = mean_x - b * mean_y
-#   Solving for y gives the SAME line as  y = a_y + b_y*x  with
-#       b_y = 1 / b       a_y = -a / b
-#   Both regression lines cross at (mean_x, mean_y) and r^2 = b_yx * b_xy.
-#   PREDICTIONS (no ambiguity):
-#       $predict(y_val) = $predict_x_given_y(y_val) = a + b*y_val   -> gives X
-#       $predict_y_given_x(x_val) = a_y + b_y*x_val                 -> gives Y
-#   ERRORS:
-#       SSE, MSE, RMSE, R2 : measured on Y (original scale) with the
-#                            line y = a_y + b_y*x, as in the other models.
-#       SSE_x, MSE_x, RMSE_x : errors of predicting X from Y with
-#                            x = a + b*y. The R2 of THIS regression is r2.
-# INPUTS & OUTPUTS:
-#   x, y : paired raw data (s_xy different from 0).
-#   Returns list(a, b, a_y, b_y, r2, SSE, MSE, RMSE, R2, SSE_x, MSE_x,
-#   RMSE_x, equation, equation_y, predict, predict_x_given_y,
-#   predict_y_given_x); a and b belong to x = a + b*y.
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression X on Y
+#'
+#' Least-squares line that predicts X from Y:   x = a + b*y
+#'
+#' @section Theory & Exam Note:
+#' Least-squares line that predicts X from Y:   x = a + b*y
+#' b = s_xy / s_y^2            a = mean_x - b * mean_y
+#' Solving for y gives the SAME line as  y = a_y + b_y*x  with
+#' b_y = 1 / b       a_y = -a / b
+#' Both regression lines cross at (mean_x, mean_y) and r^2 = b_yx * b_xy.
+#' PREDICTIONS (no ambiguity):
+#' $predict(y_val) = $predict_x_given_y(y_val) = a + b*y_val   -> gives X
+#' $predict_y_given_x(x_val) = a_y + b_y*x_val                 -> gives Y
+#' ERRORS:
+#' SSE, MSE, RMSE, R2 : measured on Y (original scale) with the
+#' line y = a_y + b_y*x, as in the other models.
+#' SSE_x, MSE_x, RMSE_x : errors of predicting X from Y with
+#' x = a + b*y. The R2 of THIS regression is r2.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired raw data (s_xy different from 0).
+#' @return List(a, b, a_y, b_y, r2, SSE, MSE, RMSE, R2, SSE_x, MSE_x, RMSE_x, equation, equation_y, predict, predict_x_given_y, predict_y_given_x); a and b belong to x = a + b*y.
+#' @export
 regression_X_on_Y <- function(x, y) {
   # Step 1: N, means, covariance and variances (all divide by N)
   N <- length(x)
@@ -1206,28 +1303,32 @@ regression_X_on_Y <- function(x, y) {
   equation_y <- sprintf("y = %.4f + (%.4f)*x", trunc_4(a_y), trunc_4(b_y))
   predict_x_given_y <- function(y_val) a + b * y_val
   predict_y_given_x <- function(x_val) a_y + b_y * x_val
-  return(list(a = a, b = b, a_y = a_y, b_y = b_y, r2 = r2, SSE = SSE, MSE = MSE,
-              RMSE = sqrt(MSE), R2 = R2, SSE_x = SSE_x, MSE_x = MSE_x, RMSE_x = sqrt(MSE_x),
-              equation = equation, equation_y = equation_y,
-              predict = predict_x_given_y, predict_x_given_y = predict_x_given_y,
-              predict_y_given_x = predict_y_given_x))
+  return(list(
+    a = a, b = b, a_y = a_y, b_y = b_y, r2 = r2, SSE = SSE, MSE = MSE,
+    RMSE = sqrt(MSE), R2 = R2, SSE_x = SSE_x, MSE_x = MSE_x, RMSE_x = sqrt(MSE_x),
+    equation = equation, equation_y = equation_y,
+    predict = predict_x_given_y, predict_x_given_y = predict_x_given_y,
+    predict_y_given_x = predict_y_given_x
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-EXPONENTIAL]  regression_exponential(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Model  y = a * e^(b*x). Taking logarithms it becomes a straight line:
-#       ln(y) = ln(a) + b*x     (fit  v = A + b*x  with v = ln y)
-#       b = s_xv / s_x^2        A = mean_v - b*mean_x      a = e^A
-#   The same model can be written  y = a * (b_base)^x  with b_base = e^b.
-#   Errors on the ORIGINAL y (not on ln y).
-# INPUTS & OUTPUTS:
-#   x, y : paired data; all y must be > 0.
-#   Returns list(a, b, b_base, SSE, MSE, RMSE, R2, equation (e^(bx) form),
-#   equation_base (b^x form), predict).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression exponential
+#'
+#' Model  y = a * e^(b*x). Taking logarithms it becomes a straight line:
+#'
+#' @section Theory & Exam Note:
+#' Model  y = a * e^(b*x). Taking logarithms it becomes a straight line:
+#' ln(y) = ln(a) + b*x     (fit  v = A + b*x  with v = ln y)
+#' b = s_xv / s_x^2        A = mean_v - b*mean_x      a = e^A
+#' The same model can be written  y = a * (b_base)^x  with b_base = e^b.
+#' Errors on the ORIGINAL y (not on ln y).
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data.
+#' @return List(a, b, b_base, SSE, MSE, RMSE, R2, equation (e^(bx) form), equation_base (b^x form), predict).
+#' @export
 regression_exponential <- function(x, y) {
   # Step 1: Linearize: v = ln(y)
   N <- length(x)
@@ -1245,24 +1346,29 @@ regression_exponential <- function(x, y) {
   equation <- sprintf("y = %.4f * e^((%.4f)*x)", trunc_4(a), trunc_4(b))
   equation_base <- sprintf("y = %.4f * (%.4f)^x", trunc_4(a), trunc_4(b_base))
   predict_function <- function(x_new) a * exp(b * x_new)
-  return(list(a = a, b = b, b_base = b_base, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE),
-              R2 = R2, equation = equation, equation_base = equation_base,
-              predict = predict_function))
+  return(list(
+    a = a, b = b, b_base = b_base, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE),
+    R2 = R2, equation = equation, equation_base = equation_base,
+    predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-HYPERBOLIC]  regression_hyperbolic(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Model  y = 1 / (a + b*x). Inverting both sides gives a straight line:
-#       1/y = a + b*x          (fit  v = a + b*x  with v = 1/y)
-#       b = s_xv / s_x^2       a = mean_v - b*mean_x
-#   Errors on the ORIGINAL y (not on 1/y).
-# INPUTS & OUTPUTS:
-#   x, y : paired data; no y can be 0.
-#   Returns list(a, b, SSE, MSE, RMSE, R2, equation, predict).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression hyperbolic
+#'
+#' Model  y = 1 / (a + b*x). Inverting both sides gives a straight line:
+#'
+#' @section Theory & Exam Note:
+#' Model  y = 1 / (a + b*x). Inverting both sides gives a straight line:
+#' 1/y = a + b*x          (fit  v = a + b*x  with v = 1/y)
+#' b = s_xv / s_x^2       a = mean_v - b*mean_x
+#' Errors on the ORIGINAL y (not on 1/y).
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data.
+#' @return List(a, b, SSE, MSE, RMSE, R2, equation, predict).
+#' @export
 regression_hyperbolic <- function(x, y) {
   # Step 1: Linearize: v = 1/y
   N <- length(x)
@@ -1277,22 +1383,27 @@ regression_hyperbolic <- function(x, y) {
   # Step 4: Equation and prediction function
   equation <- sprintf("y = 1 / (%.4f + (%.4f)*x)", trunc_4(a), trunc_4(b))
   predict_function <- function(x_new) 1 / (a + b * x_new)
-  return(list(a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-LOGARITHMIC]  regression_logarithmic(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Model  y = a + b*ln(x): a straight line against u = ln(x).
-#       b = s_uy / s_u^2       a = mean_y - b*mean_u
-#   Errors on the ORIGINAL y.
-# INPUTS & OUTPUTS:
-#   x, y : paired data; all x must be > 0.
-#   Returns list(a, b, SSE, MSE, RMSE, R2, equation, predict).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression logarithmic
+#'
+#' Model  y = a + b*ln(x): a straight line against u = ln(x).
+#'
+#' @section Theory & Exam Note:
+#' Model  y = a + b*ln(x): a straight line against u = ln(x).
+#' b = s_uy / s_u^2       a = mean_y - b*mean_u
+#' Errors on the ORIGINAL y.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data.
+#' @return List(a, b, SSE, MSE, RMSE, R2, equation, predict).
+#' @export
 regression_logarithmic <- function(x, y) {
   # Step 1: Linearize: u = ln(x)
   N <- length(x)
@@ -1307,24 +1418,29 @@ regression_logarithmic <- function(x, y) {
   # Step 4: Equation and prediction function
   equation <- sprintf("y = %.4f + (%.4f)*ln(x)", trunc_4(a), trunc_4(b))
   predict_function <- function(x_new) a + b * log(x_new)
-  return(list(a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-POWER]  regression_power(x, y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Model  y = a * x^b. Taking logarithms it becomes a straight line:
-#       ln(y) = ln(a) + b*ln(x)    (fit  v = A + b*u,  u = ln x, v = ln y)
-#       b = s_uv / s_u^2           A = mean_v - b*mean_u        a = e^A
-#   b is the ELASTICITY: x up 1% changes y about b%.
-#   Errors on the ORIGINAL y.
-# INPUTS & OUTPUTS:
-#   x, y : paired data; all x and all y must be > 0.
-#   Returns list(a, b, SSE, MSE, RMSE, R2, equation, predict).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression power
+#'
+#' Model  y = a * x^b. Taking logarithms it becomes a straight line:
+#'
+#' @section Theory & Exam Note:
+#' Model  y = a * x^b. Taking logarithms it becomes a straight line:
+#' ln(y) = ln(a) + b*ln(x)    (fit  v = A + b*u,  u = ln x, v = ln y)
+#' b = s_uv / s_u^2           A = mean_v - b*mean_u        a = e^A
+#' b is the ELASTICITY: x up 1% changes y about b%.
+#' Errors on the ORIGINAL y.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data.
+#' @return List(a, b, SSE, MSE, RMSE, R2, equation, predict).
+#' @export
 regression_power <- function(x, y) {
   # Step 1: Linearize: u = ln(x), v = ln(y)
   N <- length(x)
@@ -1341,25 +1457,29 @@ regression_power <- function(x, y) {
   # Step 4: Equation and prediction function
   equation <- sprintf("y = %.4f * x^(%.4f)", trunc_4(a), trunc_4(b))
   predict_function <- function(x_new) a * x_new^b
-  return(list(a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    a = a, b = b, SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-POLYNOMIAL]  regression_polynomial(x, y, degree = 2)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Polynomial model (default quadratic)  y = a + b*x + c*x^2 + ...
-#   Least squares in matrix form, M = columns (1, x, x^2, ...):
-#       coefficients = solve( t(M) %*% M ) %*% t(M) %*% y
-#   (the "normal equations"). Errors on the ORIGINAL y.
-# INPUTS & OUTPUTS:
-#   x, y : paired data (at least degree + 1 different x).
-#   degree : degree of the polynomial (2 = quadratic).
-#   Returns list(coefficients, a, b, c, SSE, MSE, RMSE, R2, equation,
-#   predict); c is NA when degree = 1.
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression polynomial
+#'
+#' Polynomial model (default quadratic)  y = a + b*x + c*x^2 + ...
+#'
+#' @section Theory & Exam Note:
+#' Polynomial model (default quadratic)  y = a + b*x + c*x^2 + ...
+#' Least squares in matrix form, M = columns (1, x, x^2, ...):
+#' coefficients = solve( t(M) %*% M ) %*% t(M) %*% y
+#' (the "normal equations"). Errors on the ORIGINAL y.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data (at least degree + 1 different x).
+#' @param degree Degree of the polynomial (2 = quadratic).
+#' @return List(coefficients, a, b, c, SSE, MSE, RMSE, R2, equation, predict); c is NA when degree = 1.
+#' @export
 regression_polynomial <- function(x, y, degree = 2) {
   # Step 1: Matrix M with columns 1, x, x^2, ...
   N <- length(x)
@@ -1374,46 +1494,46 @@ regression_polynomial <- function(x, y, degree = 2) {
   x_terms <- c("", "*x", if (degree >= 2) paste0("*x^", 2:degree))
   equation <- paste("y =", paste0("(", sprintf("%.4f", trunc_4(coefficients)), ")", x_terms, collapse = " + "))
   predict_function <- function(x_new) drop(outer(x_new, 0:degree, "^") %*% coefficients)
-  return(list(coefficients = coefficients, a = coefficients[1], b = coefficients[2], c = coefficients[3],
-              SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    coefficients = coefficients, a = coefficients[1], b = coefficients[2], c = coefficients[3],
+    SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-CUSTOM-LINEAR]  regression_custom_linear(X_matrix, Y_vector,
-#                                         w = NULL, y_orig = NULL, inverse = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Any model LINEAR IN ITS COEFFICIENTS:  Y = c1*M1 + c2*M2 + ...
-#   where each column Mj is a function of the data that YOU build.
-#   WEIGHTED normal equations (W = diagonal matrix with the frequencies w_i):
-#       coefficients = solve( t(M) %*% W %*% M ) %*% t(M) %*% W %*% Y
-#   Without w every row counts once (W = identity).
-#   Example  Z = c + d*ln(X*Y):      M <- cbind(1, log(x*y)),  Y_vector <- z
-#   Example  y = a + b*x + c*ln(x):  M <- cbind(1, x, log(x))
-#   JOINT FREQUENCY TABLE: one row per cell (x_i, y_j) and w = n_ij
-#   (see the weights alternative in table_to_vectors()).
-#   ERRORS are measured on the ORIGINAL target variable:
-#       SSE = sum( w_i * (y_orig_i - yhat_orig_i)^2 )     MSE = SSE / N
-#       R2  = 1 - MSE / s_n^2(y_orig)        (N = sum(w), s_n^2 divides by N)
-#   * Target NOT transformed (Z = c + d*ln(X*Y)): leave y_orig = NULL, the
-#     errors are measured on Y_vector itself.
-#   * Target transformed (Y_vector = ln(y) or 1/y): give the raw data in
-#     y_orig and the back-transformation in inverse, so that
-#     yhat_orig = inverse(M %*% coefficients). For example:
-#         ln(y) -> inverse = exp         1/y -> inverse = function(v) 1 / v
-# INPUTS & OUTPUTS:
-#   X_matrix : matrix M, one column per term (add a column of 1s if the
-#   model has a constant).  Y_vector : the variable that is fitted.
-#   w : optional frequency of each row of M.  y_orig : optional raw target
-#   on its original scale.  inverse : optional function that undoes the
-#   transformation of Y_vector (default: none).
-#   Returns list(coefficients, a, b, SSE, MSE, RMSE, R2, equation,
-#   predict); a = first coefficient, b = second one. predict(new_matrix)
-#   needs a matrix with the same columns and returns the prediction on
-#   the ORIGINAL scale (inverse already applied).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Regression custom linear
+#'
+#' Any model LINEAR IN ITS COEFFICIENTS:  Y = c1*M1 + c2*M2 + ...
+#'
+#' @section Theory & Exam Note:
+#' Any model LINEAR IN ITS COEFFICIENTS:  Y = c1*M1 + c2*M2 + ...
+#' where each column Mj is a function of the data that YOU build.
+#' WEIGHTED normal equations (W = diagonal matrix with the frequencies w_i):
+#' coefficients = solve( t(M) %*% W %*% M ) %*% t(M) %*% W %*% Y
+#' Without w every row counts once (W = identity).
+#' Example  Z = c + d*ln(X*Y):      M <- cbind(1, log(x*y)),  Y_vector <- z
+#' Example  y = a + b*x + c*ln(x):  M <- cbind(1, x, log(x))
+#' JOINT FREQUENCY TABLE: one row per cell (x_i, y_j) and w = n_ij
+#' (see the weights alternative in table_to_vectors()).
+#' ERRORS are measured on the ORIGINAL target variable:
+#' SSE = sum( w_i * (y_orig_i - yhat_orig_i)^2 )     MSE = SSE / N
+#' R2  = 1 - MSE / s_n^2(y_orig)        (N = sum(w), s_n^2 divides by N)
+#' * Target NOT transformed (Z = c + d*ln(X*Y)): leave y_orig = NULL, the
+#' errors are measured on Y_vector itself.
+#' * Target transformed (Y_vector = ln(y) or 1/y): give the raw data in
+#' y_orig and the back-transformation in inverse, so that
+#' yhat_orig = inverse(M %*% coefficients). For example:
+#' ln(y) -> inverse = exp         1/y -> inverse = function(v) 1 / v
+#' Dependencies: trunc_4().
+#'
+#' @param X_matrix Matrix M, one column per term (add a column of 1s if the model has a constant).
+#' @param Y_vector The variable that is fitted.
+#' @param w Optional frequency of each row of M.
+#' @param y_orig Optional raw target on its original scale.
+#' @param inverse Optional function that undoes the transformation of Y_vector (default: none).
+#' @return List(coefficients, a, b, SSE, MSE, RMSE, R2, equation, predict); a = first coefficient, b = second one. predict(new_matrix) needs a matrix with the same columns and returns the prediction on the ORIGINAL scale (inverse already applied).
+#' @export
 regression_custom_linear <- function(X_matrix, Y_vector, w = NULL, y_orig = NULL, inverse = NULL) {
   # Step 1: Matrix M, frequencies (all 1 if w = NULL) and total N
   M <- as.matrix(X_matrix)
@@ -1434,25 +1554,30 @@ regression_custom_linear <- function(X_matrix, Y_vector, w = NULL, y_orig = NULL
   # Step 5: Equation text "Y = (c1)*M1 + (c2)*M2 + ..." and prediction function
   equation <- paste("Y =", paste0("(", sprintf("%.4f", trunc_4(coefficients)), ")*M", seq_along(coefficients), collapse = " + "))
   predict_function <- function(new_matrix) inverse(drop(as.matrix(new_matrix) %*% coefficients))
-  return(list(coefficients = coefficients, a = coefficients[1], b = coefficients[2],
-              SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    coefficients = coefficients, a = coefficients[1], b = coefficients[2],
+    SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-REG-PLANE-3D]  plane_regression(x, y, z)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Regression plane that predicts Z from X and Y:  Z = a0 + a1*X + a2*Y
-#   Normal equations with M = columns (1, x, y):
-#       coefficients = solve( t(M) %*% M ) %*% t(M) %*% z
-#   R2 = 1 - MSE / s_z^2 (errors measured on Z).
-# INPUTS & OUTPUTS:
-#   x, y, z : three vectors of the same length.
-#   Returns list(a0, a1, a2, SSE, MSE, RMSE, R2, equation,
-#   predict(x_new, y_new)).
-# DEPENDENCIES: trunc_4().
-# ---------------------------------------------------------------------
+#' Plane regression
+#'
+#' Regression plane that predicts Z from X and Y:  Z = a0 + a1*X + a2*Y
+#'
+#' @section Theory & Exam Note:
+#' Regression plane that predicts Z from X and Y:  Z = a0 + a1*X + a2*Y
+#' Normal equations with M = columns (1, x, y):
+#' coefficients = solve( t(M) %*% M ) %*% t(M) %*% z
+#' R2 = 1 - MSE / s_z^2 (errors measured on Z).
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Numeric vector of observations.
+#' @param z Three vectors of the same length.
+#' @return List(a0, a1, a2, SSE, MSE, RMSE, R2, equation, predict(x_new, y_new)).
+#' @export
 plane_regression <- function(x, y, z) {
   # Step 1: Matrix M = [1, x, y] and normal equations (t(M) M) coefficients = t(M) z
   N <- length(z)
@@ -1465,50 +1590,60 @@ plane_regression <- function(x, y, z) {
   # Step 3: Equation and prediction function
   equation <- sprintf("z = %.4f + (%.4f)*x + (%.4f)*y", trunc_4(coefficients[1]), trunc_4(coefficients[2]), trunc_4(coefficients[3]))
   predict_function <- function(x_new, y_new) coefficients[[1]] + coefficients[[2]] * x_new + coefficients[[3]] * y_new
-  return(list(a0 = coefficients[[1]], a1 = coefficients[[2]], a2 = coefficients[[3]],
-              SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
-              equation = equation, predict = predict_function))
+  return(list(
+    a0 = coefficients[[1]], a1 = coefficients[[2]], a2 = coefficients[[3]],
+    SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP2-COMPARE-MODELS]  compare_models(x, y, x_predict = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Fits the six Y-models of the course and compares them ON THE ORIGINAL
-#   SCALE OF Y:
-#       Linear       y = a + b*x
-#       Exponential  y = a * e^(b*x)       (needs y > 0)
-#       Hyperbolic   y = 1 / (a + b*x)     (needs y different from 0)
-#       Logarithmic  y = a + b*ln(x)       (needs x > 0)
-#       Power        y = a * x^b           (needs x > 0 and y > 0)
-#       Quadratic    y = a + b*x + c*x^2   (needs 3+ different x)
-#   Ranking: highest R2 first (R2 = 1 - MSE / s_y^2); ties by lowest MSE.
-#   The best model is the one with the highest R2, i.e. the lowest MSE.
-#   A model whose data conditions fail shows NaN and goes to the bottom.
-# INPUTS & OUTPUTS:
-#   x, y : paired data.  x_predict : optional x value(s) to predict with
-#   the BEST model.
-#   Prints the table and returns (invisibly) list(table, models, best,
-#   prediction).
-# DEPENDENCIES: trunc_4(), regression_Y_on_X(), regression_exponential(),
-#   regression_hyperbolic(), regression_logarithmic(), regression_power(),
-#   regression_polynomial().
-# ---------------------------------------------------------------------
+#' Compare models
+#'
+#' Fits the six Y-models of the course and compares them ON THE ORIGINAL
+#'
+#' @section Theory & Exam Note:
+#' Fits the six Y-models of the course and compares them ON THE ORIGINAL
+#' SCALE OF Y:
+#' Linear       y = a + b*x
+#' Exponential  y = a * e^(b*x)       (needs y > 0)
+#' Hyperbolic   y = 1 / (a + b*x)     (needs y different from 0)
+#' Logarithmic  y = a + b*ln(x)       (needs x > 0)
+#' Power        y = a * x^b           (needs x > 0 and y > 0)
+#' Quadratic    y = a + b*x + c*x^2   (needs 3+ different x)
+#' Ranking: highest R2 first (R2 = 1 - MSE / s_y^2); ties by lowest MSE.
+#' The best model is the one with the highest R2, i.e. the lowest MSE.
+#' A model whose data conditions fail shows NaN and goes to the bottom.
+#' Dependencies: trunc_4(), regression_Y_on_X(), regression_exponential(),
+#' regression_hyperbolic(), regression_logarithmic(), regression_power(),
+#' regression_polynomial().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data.
+#' @param x_predict Optional x value(s) to predict with the BEST model.
+#' @return Computed result.
+#' @export
 compare_models <- function(x, y, x_predict = NULL) {
   # Step 1: Fit every model (each one measures its errors on the original Y)
-  models <- list(Linear = regression_Y_on_X(x, y), Exponential = regression_exponential(x, y),
-                 Hyperbolic = regression_hyperbolic(x, y), Logarithmic = regression_logarithmic(x, y),
-                 Power = regression_power(x, y), Quadratic = regression_polynomial(x, y, 2))
+  models <- list(
+    Linear = regression_Y_on_X(x, y), Exponential = regression_exponential(x, y),
+    Hyperbolic = regression_hyperbolic(x, y), Logarithmic = regression_logarithmic(x, y),
+    Power = regression_power(x, y), Quadratic = regression_polynomial(x, y, 2)
+  )
   # Step 2: Comparison table sorted by R2 (high to low), then MSE (low to high)
-  comparison <- data.frame(Model = names(models), R2 = sapply(models, function(m) m$R2),
-                           MSE = sapply(models, function(m) m$MSE), RMSE = sapply(models, function(m) m$RMSE),
-                           Equation = sapply(models, function(m) m$equation), row.names = NULL)
+  comparison <- data.frame(
+    Model = names(models), R2 = sapply(models, function(m) m$R2),
+    MSE = sapply(models, function(m) m$MSE), RMSE = sapply(models, function(m) m$RMSE),
+    Equation = sapply(models, function(m) m$equation), row.names = NULL
+  )
   comparison <- comparison[order(-comparison$R2, comparison$MSE), ]
   # Step 3: Print the table with values cut to 4 decimals
   cat("MODEL COMPARISON (sorted by R2, then MSE)\n")
   for (i in 1:nrow(comparison)) {
-    cat(sprintf("%d. %-12s R2=%.4f  MSE=%.4f  RMSE=%.4f  %s\n", i, comparison$Model[i], trunc_4(comparison$R2[i]),
-                trunc_4(comparison$MSE[i]), trunc_4(comparison$RMSE[i]), comparison$Equation[i]))
+    cat(sprintf(
+      "%d. %-12s R2=%.4f  MSE=%.4f  RMSE=%.4f  %s\n", i, comparison$Model[i], trunc_4(comparison$R2[i]),
+      trunc_4(comparison$MSE[i]), trunc_4(comparison$RMSE[i]), comparison$Equation[i]
+    ))
   }
   # Step 4: Best model and, if asked, its predictions
   best <- comparison$Model[1]
@@ -1519,29 +1654,30 @@ compare_models <- function(x, y, x_predict = NULL) {
 }
 
 
-# =====================================================================
-# BLOCK 3: EXAM ALGEBRA & DEDUCTION SOLVERS
-# =====================================================================
+### BLOCK 3: EXAM ALGEBRA & DEDUCTION SOLVERS
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-HISTOGRAM]  reconstruct_histogram(h_i, a_i, N = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   In a histogram the AREA of each bar is the frequency:
-#       n_i = h_i * a_i        (height h_i = density, width a_i)
-#   If the heights are only proportional (or rounded) and the total N is
-#   known, rescale so that the areas add up EXACTLY to N:
-#       n_i = h_i * a_i * N / sum(h_i * a_i)
-#   This works the same whether the areas add up to 99.9, to 100 or to 1.0
-#   (densities given as relative frequencies): after the rescaling the
-#   total is N in all three cases.
-#   Without N the areas are kept as they are and f_i = n_i / sum(n_i), so
-#   f_i, N_i and F_i are still correct whatever the total is.
-#   Then f_i = n_i / total and N_i, F_i are the cumulative columns.
-# INPUTS & OUTPUTS:
-#   h_i : bar heights.  a_i : class widths.  N : optional total.
-#   Returns data.frame with columns h_i, a_i, n_i, f_i, N_i, F_i.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Reconstruct histogram
+#'
+#' In a histogram the AREA of each bar is the frequency:
+#'
+#' @section Theory & Exam Note:
+#' In a histogram the AREA of each bar is the frequency:
+#' n_i = h_i * a_i        (height h_i = density, width a_i)
+#' If the heights are only proportional (or rounded) and the total N is
+#' known, rescale so that the areas add up EXACTLY to N:
+#' n_i = h_i * a_i * N / sum(h_i * a_i)
+#' This works the same whether the areas add up to 99.9, to 100 or to 1.0
+#' (densities given as relative frequencies): after the rescaling the
+#' total is N in all three cases.
+#' Without N the areas are kept as they are and f_i = n_i / sum(n_i), so
+#' f_i, N_i and F_i are still correct whatever the total is.
+#' Then f_i = n_i / total and N_i, F_i are the cumulative columns.
+#'
+#' @param h_i Bar heights.
+#' @param a_i Class widths.
+#' @param N Optional total.
+#' @return Data.frame with columns h_i, a_i, n_i, f_i, N_i, F_i.
+#' @export
 reconstruct_histogram <- function(h_i, a_i, N = NULL) {
   # Step 1: Absolute frequency = area of each bar
   ni <- h_i * a_i
@@ -1549,28 +1685,32 @@ reconstruct_histogram <- function(h_i, a_i, N = NULL) {
   if (!is.null(N)) ni <- ni * N / sum(ni)
   # Step 3: Total, relative and cumulative frequencies
   total <- sum(ni)
-  table_result <- data.frame(h_i = h_i, a_i = a_i, n_i = ni, f_i = ni / total,
-                             N_i = cumsum(ni), F_i = cumsum(ni) / total)
+  table_result <- data.frame(
+    h_i = h_i, a_i = a_i, n_i = ni, f_i = ni / total,
+    N_i = cumsum(ni), F_i = cumsum(ni) / total
+  )
   return(table_result)
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-TWO-OBSERVATIONS]  deduce_sample_two_obs(mean_val, sd_val)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Sample of N = 2 observations x1, x2:
-#       mean = (x1 + x2) / 2
-#       var  = ((x1 - mean)^2 + (x2 - mean)^2) / 2 = ((x2 - x1) / 2)^2
-#   so the two data are symmetric around the mean and each one is exactly
-#   one standard deviation away from it:
-#       x1, x2 = mean_val -/+ sd_val        (sd divides by N, UMA rule)
-#   If the exam gives the QUASI-standard deviation s (divides by N - 1 = 1),
-#   first convert it: sd_val = s / sqrt(2).
-# INPUTS & OUTPUTS:
-#   mean_val : mean.  sd_val : standard deviation (divides by N).
-#   Returns the vector c(x1, x2) with x1 <= x2.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Deduce sample two obs
+#'
+#' Sample of N = 2 observations x1, x2:
+#'
+#' @section Theory & Exam Note:
+#' Sample of N = 2 observations x1, x2:
+#' mean = (x1 + x2) / 2
+#' var  = ((x1 - mean)^2 + (x2 - mean)^2) / 2 = ((x2 - x1) / 2)^2
+#' so the two data are symmetric around the mean and each one is exactly
+#' one standard deviation away from it:
+#' x1, x2 = mean_val -/+ sd_val        (sd divides by N, UMA rule)
+#' If the exam gives the QUASI-standard deviation s (divides by N - 1 = 1),
+#' first convert it: sd_val = s / sqrt(2).
+#'
+#' @param mean_val Mean.
+#' @param sd_val Standard deviation (divides by N).
+#' @return The vector c(x1, x2) with x1 <= x2.
+#' @export
 deduce_sample_two_obs <- function(mean_val, sd_val) {
   # Step 1: Smaller observation = mean - sd
   x1 <- mean_val - sd_val
@@ -1580,25 +1720,28 @@ deduce_sample_two_obs <- function(mean_val, sd_val) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-THREE-OBSERVATIONS]  deduce_sample_three_obs(mean_val, var_val, x1)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Sample of N = 3 observations x1, x2, x3 with known mean, variance
-#   (divides by N) and one datum x1. Two unknowns, two equations:
-#       sum x   = 3 * mean            ->  S = x2 + x3   = 3*mean - x1
-#       sum x^2 = 3 * (var + mean^2)  ->  Q = x2^2 + x3^2 = 3*(var + mean^2) - x1^2
-#   From (x2 + x3)^2 = x2^2 + x3^2 + 2*x2*x3 we get the product:
-#       P = x2 * x3 = (S^2 - Q) / 2
-#   so x2 and x3 are the two roots of the quadratic  u^2 - S*u + P = 0:
-#       u = (S -/+ sqrt(S^2 - 4*P)) / 2
-#   If the exam gives the quasi-variance, first use var = quasi_var * 2 / 3.
-#   If S^2 - 4*P < 0 there is no real solution (R returns NaN). A tiny
-#   negative value caused only by decimals (x2 = x3) is treated as 0.
-# INPUTS & OUTPUTS:
-#   mean_val : mean.  var_val : variance (divides by N).  x1 : known datum.
-#   Returns the named vector c(x1, x2, x3) with x2 <= x3.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Deduce sample three obs
+#'
+#' Sample of N = 3 observations x1, x2, x3 with known mean, variance
+#'
+#' @section Theory & Exam Note:
+#' Sample of N = 3 observations x1, x2, x3 with known mean, variance
+#' (divides by N) and one datum x1. Two unknowns, two equations:
+#' sum x   = 3 * mean            ->  S = x2 + x3   = 3*mean - x1
+#' sum x^2 = 3 * (var + mean^2)  ->  Q = x2^2 + x3^2 = 3*(var + mean^2) - x1^2
+#' From (x2 + x3)^2 = x2^2 + x3^2 + 2*x2*x3 we get the product:
+#' P = x2 * x3 = (S^2 - Q) / 2
+#' so x2 and x3 are the two roots of the quadratic  u^2 - S*u + P = 0:
+#' u = (S -/+ sqrt(S^2 - 4*P)) / 2
+#' If the exam gives the quasi-variance, first use var = quasi_var * 2 / 3.
+#' If S^2 - 4*P < 0 there is no real solution (R returns NaN). A tiny
+#' negative value caused only by decimals (x2 = x3) is treated as 0.
+#'
+#' @param mean_val Mean.
+#' @param var_val Variance (divides by N).
+#' @param x1 Known datum.
+#' @return The named vector c(x1, x2, x3) with x2 <= x3.
+#' @export
 deduce_sample_three_obs <- function(mean_val, var_val, x1) {
   # Step 1: Sum S and sum of squares Q of the two unknown data
   sum_x2_x3 <- 3 * mean_val - x1
@@ -1614,25 +1757,25 @@ deduce_sample_three_obs <- function(mean_val, var_val, x1) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-REGRESSION-LINES]  identify_regression_lines(line1_coefs, line2_coefs)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Each line is typed as  A*x + B*y = C  ->  c(A, B, C).
-#   Example: y = 2 + 3x  is  -3x + 1y = 2  ->  c(-3, 1, 2).
-#   One line is R(Y/X): y = a + b_yx * x   and the other is R(X/Y): x = a' + b_xy * y.
-#   If line 1 is Y/X and line 2 is X/Y:
-#       b_yx = -A1 / B1        b_xy = -B2 / A2        r^2 = b_yx * b_xy
-#   Since r^2 <= 1, the right assignment gives r^2 <= 1; the wrong one gives
-#   1 / r^2 > 1, so we swap the roles. The sign of r is the sign of the slopes.
-#   Both lines cross at the CENTRE OF GRAVITY (mean_x, mean_y): solve the
-#   2x2 system  A1*x + B1*y = C1,  A2*x + B2*y = C2.
-# INPUTS & OUTPUTS:
-#   line1_coefs, line2_coefs : c(A, B, C) of each line.
-#   Returns list(Y_on_X_line (1 or 2), X_on_Y_line, slope_Y_on_X,
-#   slope_X_on_Y, intercept_Y_on_X, intercept_X_on_Y, mean_x, mean_y,
-#   r2, r).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Identify regression lines
+#'
+#' Each line is typed as  A*x + B*y = C  ->  c(A, B, C).
+#'
+#' @section Theory & Exam Note:
+#' Each line is typed as  A*x + B*y = C  ->  c(A, B, C).
+#' Example: y = 2 + 3x  is  -3x + 1y = 2  ->  c(-3, 1, 2).
+#' One line is R(Y/X): y = a + b_yx * x   and the other is R(X/Y): x = a' + b_xy * y.
+#' If line 1 is Y/X and line 2 is X/Y:
+#' b_yx = -A1 / B1        b_xy = -B2 / A2        r^2 = b_yx * b_xy
+#' Since r^2 <= 1, the right assignment gives r^2 <= 1; the wrong one gives
+#' 1 / r^2 > 1, so we swap the roles. The sign of r is the sign of the slopes.
+#' Both lines cross at the CENTRE OF GRAVITY (mean_x, mean_y): solve the
+#' 2x2 system  A1*x + B1*y = C1,  A2*x + B2*y = C2.
+#'
+#' @param line1_coefs Parameter `line1_coefs` (see Details).
+#' @param line2_coefs \code{c(A, B, C)} of each line.
+#' @return List(Y_on_X_line (1 or 2), X_on_Y_line, slope_Y_on_X, slope_X_on_Y, intercept_Y_on_X, intercept_X_on_Y, mean_x, mean_y, r2, r).
+#' @export
 identify_regression_lines <- function(line1_coefs, line2_coefs) {
   # Step 1: Assume line 1 is Y/X and line 2 is X/Y, and compute r^2
   y_on_x <- line1_coefs
@@ -1652,31 +1795,38 @@ identify_regression_lines <- function(line1_coefs, line2_coefs) {
   r2 <- b_yx * b_xy
   # Step 4: Centre of gravity = crossing point of the two lines
   center <- solve(rbind(line1_coefs[1:2], line2_coefs[1:2]), c(line1_coefs[3], line2_coefs[3]))
-  return(list(Y_on_X_line = y_on_x_line, X_on_Y_line = 3 - y_on_x_line,
-              slope_Y_on_X = b_yx, slope_X_on_Y = b_xy,
-              intercept_Y_on_X = y_on_x[3] / y_on_x[2], intercept_X_on_Y = x_on_y[3] / x_on_y[1],
-              mean_x = center[[1]], mean_y = center[[2]], r2 = r2, r = sign(b_yx) * sqrt(r2)))
+  return(list(
+    Y_on_X_line = y_on_x_line, X_on_Y_line = 3 - y_on_x_line,
+    slope_Y_on_X = b_yx, slope_X_on_Y = b_xy,
+    intercept_Y_on_X = y_on_x[3] / y_on_x[2], intercept_X_on_Y = x_on_y[3] / x_on_y[1],
+    mean_x = center[[1]], mean_y = center[[2]], r2 = r2, r = sign(b_yx) * sqrt(r2)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-COMBINED-SAMPLE]  combined_mean_variance(n1, mean1, var1, n2, mean2, var2)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
-#       global mean   = (n1*mean1 + n2*mean2) / N
-#       var_intra     = (n1*var1 + n2*var2) / N               (inside the groups)
-#       var_inter     = (n1*(mean1 - mean_g)^2 + n2*(mean2 - mean_g)^2) / N
-#                                                              (between the groups)
-#       var_global    = var_intra + var_inter
-#   Why it works: the total variability = average variability inside each
-#   group + variability of the group means around the global mean.
-#   All variances divide by N (UMA rule).
-# INPUTS & OUTPUTS:
-#   n1, mean1, var1 : size, mean and variance of group 1.
-#   n2, mean2, var2 : size, mean and variance of group 2.
-#   Returns list(N, mean_global, var_intra, var_inter, var_global, sd_global).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Combined mean variance
+#'
+#' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
+#'
+#' @section Theory & Exam Note:
+#' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
+#' global mean   = (n1*mean1 + n2*mean2) / N
+#' var_intra     = (n1*var1 + n2*var2) / N               (inside the groups)
+#' var_inter     = (n1*(mean1 - mean_g)^2 + n2*(mean2 - mean_g)^2) / N
+#' (between the groups)
+#' var_global    = var_intra + var_inter
+#' Why it works: the total variability = average variability inside each
+#' group + variability of the group means around the global mean.
+#' All variances divide by N (UMA rule).
+#'
+#' @param n1 Parameter `n1` (see Details).
+#' @param mean1 Parameter `mean1` (see Details).
+#' @param var1 Size, mean and variance of group 1.
+#' @param n2 Parameter `n2` (see Details).
+#' @param mean2 Parameter `mean2` (see Details).
+#' @param var2 Size, mean and variance of group 2.
+#' @return List(N, mean_global, var_intra, var_inter, var_global, sd_global).
+#' @export
 combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
   # Step 1: Total size and global mean
   N <- n1 + n2
@@ -1687,32 +1837,37 @@ combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
   var_inter <- (n1 * (mean1 - mean_global)^2 + n2 * (mean2 - mean_global)^2) / N
   # Step 4: Global variance = intra + inter
   var_global <- var_intra + var_inter
-  return(list(N = N, mean_global = mean_global, var_intra = var_intra,
-              var_inter = var_inter, var_global = var_global, sd_global = sqrt(var_global)))
+  return(list(
+    N = N, mean_global = mean_global, var_intra = var_intra,
+    var_inter = var_inter, var_global = var_global, sd_global = sqrt(var_global)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-CORRECT-DATA]  correct_erroneous_data(N, mean_old, var_old, x_old, x_new = NULL)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   The mean and variance of the wrong sample let us rebuild the two sums:
-#       sum x   = N * mean_old
-#       sum x^2 = N * (var_old + mean_old^2)
-#   Replace the wrong value x_old by the right one x_new:
-#       sum x_new   = sum x   - x_old   + x_new
-#       sum x^2_new = sum x^2 - x_old^2 + x_new^2          (N does not change)
-#   If x_old must only be REMOVED (x_new = NULL) nothing is added and N_new = N - 1.
-#   Then:  mean_new = sum x_new / N_new
-#          var_new  = sum x^2_new / N_new - mean_new^2
-#   var_old divides by N. If the exam gives the quasi-variance, first use
-#   var_old = quasi_var * (N - 1) / N.
-# INPUTS & OUTPUTS:
-#   N : size of the wrong sample.  mean_old, var_old : its mean and variance.
-#   x_old : the erroneous value.  x_new : the right value (NULL = remove x_old).
-#   Returns list(N_new, sum_x_old, sum_x2_old, sum_x_new, sum_x2_new,
-#   mean_new, var_new, sd_new).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Correct erroneous data
+#'
+#' The mean and variance of the wrong sample let us rebuild the two sums:
+#'
+#' @section Theory & Exam Note:
+#' The mean and variance of the wrong sample let us rebuild the two sums:
+#' sum x   = N * mean_old
+#' sum x^2 = N * (var_old + mean_old^2)
+#' Replace the wrong value x_old by the right one x_new:
+#' sum x_new   = sum x   - x_old   + x_new
+#' sum x^2_new = sum x^2 - x_old^2 + x_new^2          (N does not change)
+#' If x_old must only be REMOVED (x_new = NULL) nothing is added and N_new = N - 1.
+#' Then:  mean_new = sum x_new / N_new
+#' var_new  = sum x^2_new / N_new - mean_new^2
+#' var_old divides by N. If the exam gives the quasi-variance, first use
+#' var_old = quasi_var * (N - 1) / N.
+#'
+#' @param N Size of the wrong sample.
+#' @param mean_old Parameter `mean_old` (see Details).
+#' @param var_old Its mean and variance.
+#' @param x_old The erroneous value.
+#' @param x_new The right value (NULL = remove x_old).
+#' @return List(N_new, sum_x_old, sum_x2_old, sum_x_new, sum_x2_new, mean_new, var_new, sd_new).
+#' @export
 correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NULL) {
   # Step 1: Rebuild sum(x) and sum(x^2) of the wrong sample
   sum_x_old <- N * mean_old
@@ -1726,29 +1881,34 @@ correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NULL) {
   # Step 4: Corrected mean and variance
   mean_new <- sum_x_new / N_new
   var_new <- sum_x2_new / N_new - mean_new^2
-  return(list(N_new = N_new, sum_x_old = sum_x_old, sum_x2_old = sum_x2_old,
-              sum_x_new = sum_x_new, sum_x2_new = sum_x2_new,
-              mean_new = mean_new, var_new = var_new, sd_new = sqrt(var_new)))
+  return(list(
+    N_new = N_new, sum_x_old = sum_x_old, sum_x2_old = sum_x2_old,
+    sum_x_new = sum_x_new, sum_x2_new = sum_x2_new,
+    mean_new = mean_new, var_new = var_new, sd_new = sqrt(var_new)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-THRESHOLD-PROPORTION]  proportion_above_threshold(L_inf, L_sup, ni, threshold)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Data grouped in classes [L_(i-1), L_i). Inside each class the data are
-#   assumed UNIFORMLY spread, so the part of the class above the threshold t
-#   is proportional to the length above t:
-#       share_i = (L_i - t) / a_i       (a_i = L_i - L_(i-1))
-#   share_i = 1 if the whole class is above t and 0 if it is all below t.
-#       n_above = sum(n_i * share_i)
-#       proportion = n_above / N        percentage = 100 * proportion
-#   For the part BELOW the threshold use 1 - proportion.
-# INPUTS & OUTPUTS:
-#   L_inf, L_sup : lower and upper class limits.  ni : class frequencies.
-#   threshold : the value t.
-#   Returns list(N, n_above, proportion, percentage).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Proportion above threshold
+#'
+#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#'
+#' @section Theory & Exam Note:
+#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#' assumed UNIFORMLY spread, so the part of the class above the threshold t
+#' is proportional to the length above t:
+#' share_i = (L_i - t) / a_i       (a_i = L_i - L_(i-1))
+#' share_i = 1 if the whole class is above t and 0 if it is all below t.
+#' n_above = sum(n_i * share_i)
+#' proportion = n_above / N        percentage = 100 * proportion
+#' For the part BELOW the threshold use 1 - proportion.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Lower and upper class limits.
+#' @param ni Class frequencies.
+#' @param threshold The value t.
+#' @return List(N, n_above, proportion, percentage).
+#' @export
 proportion_above_threshold <- function(L_inf, L_sup, ni, threshold) {
   # Step 1: Class widths and total N
   widths <- L_sup - L_inf
@@ -1762,23 +1922,25 @@ proportion_above_threshold <- function(L_inf, L_sup, ni, threshold) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-ANOVA-VARIANCE]  variance_decomposition_regression(var_y, r2_or_mse, is_r2 = TRUE)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   In a regression the total variance of Y splits in two parts:
-#       var_y = var_explained + var_residual
-#       var_explained = R^2 * var_y          (what the model explains)
-#       var_residual  = MSE = (1 - R^2) * var_y   (what it does not explain)
-#   so  R^2 = var_explained / var_y = 1 - MSE / var_y.
-#   If you know R^2 (is_r2 = TRUE) you get the MSE; if you know the MSE
-#   (is_r2 = FALSE) you get R^2 and the explained variance.
-#   Variances divide by N (UMA rule).
-# INPUTS & OUTPUTS:
-#   var_y : total variance of Y.  r2_or_mse : R^2 or MSE depending on is_r2.
-#   is_r2 : TRUE if the second argument is R^2, FALSE if it is the MSE.
-#   Returns list(var_y, var_explained, var_residual, r2).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Variance decomposition regression
+#'
+#' In a regression the total variance of Y splits in two parts:
+#'
+#' @section Theory & Exam Note:
+#' In a regression the total variance of Y splits in two parts:
+#' var_y = var_explained + var_residual
+#' var_explained = R^2 * var_y          (what the model explains)
+#' var_residual  = MSE = (1 - R^2) * var_y   (what it does not explain)
+#' so  R^2 = var_explained / var_y = 1 - MSE / var_y.
+#' If you know R^2 (is_r2 = TRUE) you get the MSE; if you know the MSE
+#' (is_r2 = FALSE) you get R^2 and the explained variance.
+#' Variances divide by N (UMA rule).
+#'
+#' @param var_y Total variance of Y.
+#' @param r2_or_mse R^2 or MSE depending on is_r2.
+#' @param is_r2 TRUE if the second argument is R^2, FALSE if it is the MSE.
+#' @return List(var_y, var_explained, var_residual, r2).
+#' @export
 variance_decomposition_regression <- function(var_y, r2_or_mse, is_r2 = TRUE) {
   # Step 1: Get R^2 (from the MSE if that is what we were given)
   r2 <- if (is_r2) r2_or_mse else 1 - r2_or_mse / var_y
@@ -1790,23 +1952,28 @@ variance_decomposition_regression <- function(var_y, r2_or_mse, is_r2 = TRUE) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-TRANSFORM-REGRESSION]  transform_regression_coefficients(a_old, b_old, cx, dx, cy, dy)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Original line  Y = a + b*X.  New variables  X' = cx*X + dx,  Y' = cy*Y + dy.
-#   Isolate  X = (X' - dx) / cx  and  Y = (Y' - dy) / cy  and substitute:
-#       (Y' - dy) / cy = a + b * (X' - dx) / cx
-#   Solving for Y' gives the new line  Y' = a' + b' * X'  with
-#       b' = b * cy / cx
-#       a' = cy * a + dy - b' * dx
-#   Changing the origin (dx, dy) only moves the intercept; changing the
-#   scale (cx, cy) also changes the slope.
-# INPUTS & OUTPUTS:
-#   a_old, b_old : intercept and slope of Y on X.
-#   cx, dx : X' = cx*X + dx.   cy, dy : Y' = cy*Y + dy.
-#   Returns list(a_new, b_new).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Transform regression coefficients
+#'
+#' Original line  Y = a + b*X.  New variables  X' = cx*X + dx,  Y' = cy*Y + dy.
+#'
+#' @section Theory & Exam Note:
+#' Original line  Y = a + b*X.  New variables  X' = cx*X + dx,  Y' = cy*Y + dy.
+#' Isolate  X = (X' - dx) / cx  and  Y = (Y' - dy) / cy  and substitute:
+#' (Y' - dy) / cy = a + b * (X' - dx) / cx
+#' Solving for Y' gives the new line  Y' = a' + b' * X'  with
+#' b' = b * cy / cx
+#' a' = cy * a + dy - b' * dx
+#' Changing the origin (dx, dy) only moves the intercept; changing the
+#' scale (cx, cy) also changes the slope.
+#'
+#' @param a_old Parameter `a_old` (see Details).
+#' @param b_old Intercept and slope of Y on X.
+#' @param cx Parameter `cx` (see Details).
+#' @param dx X' = cx*X + dx.
+#' @param cy Parameter `cy` (see Details).
+#' @param dy Y' = cy*Y + dy.
+#' @return List(a_new, b_new).
+#' @export
 transform_regression_coefficients <- function(a_old, b_old, cx, dx, cy, dy) {
   # Step 1: New slope b' = b * cy / cx
   b_new <- b_old * cy / cx
@@ -1816,20 +1983,22 @@ transform_regression_coefficients <- function(a_old, b_old, cx, dx, cy, dy) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-CONTINGENCY-INDEPENDENCE]  reconstruct_contingency_independence(row_totals, col_totals)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   If X and Y are independent, the joint relative frequency is the product
-#   of the marginal ones: f_ij = f_i. * f_.j. Multiplying by N:
-#       e_ij = (row_total_i * col_total_j) / N
-#   with N = sum(row_totals) = sum(col_totals) (both sums must be equal).
-#   This is the table of EXPECTED frequencies under independence.
-#   With a real table use row_totals = rowSums(table), col_totals = colSums(table).
-# INPUTS & OUTPUTS:
-#   row_totals : marginal totals of X (rows).  col_totals : marginal totals of Y (columns).
-#   Returns the matrix of expected frequencies e_ij (rows = X, columns = Y).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Reconstruct contingency independence
+#'
+#' If X and Y are independent, the joint relative frequency is the product
+#'
+#' @section Theory & Exam Note:
+#' If X and Y are independent, the joint relative frequency is the product
+#' of the marginal ones: f_ij = f_i. * f_.j. Multiplying by N:
+#' e_ij = (row_total_i * col_total_j) / N
+#' with N = sum(row_totals) = sum(col_totals) (both sums must be equal).
+#' This is the table of EXPECTED frequencies under independence.
+#' With a real table use row_totals = rowSums(table), col_totals = colSums(table).
+#'
+#' @param row_totals Marginal totals of X (rows).
+#' @param col_totals Marginal totals of Y (columns).
+#' @return The matrix of expected frequencies e_ij (rows = X, columns = Y).
+#' @export
 reconstruct_contingency_independence <- function(row_totals, col_totals) {
   # Step 1: Total number of data
   N <- sum(row_totals)
@@ -1839,22 +2008,25 @@ reconstruct_contingency_independence <- function(row_totals, col_totals) {
 }
 
 
-# ---------------------------------------------------------------------
-# [ALGEBRA-FIND-LINEAR-TRANSFORM]  deduce_linear_transform_params(mean_x, sd_x, mean_y, sd_y)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   If Y = a*X + b, the mean and the standard deviation transform as:
-#       mean_y = a * mean_x + b
-#       sd_y   = |a| * sd_x
-#   Taking a > 0 (the usual case; if the exam says Y is a decreasing
-#   function of X, change the sign of a):
-#       a = sd_y / sd_x
-#       b = mean_y - a * mean_x
-# INPUTS & OUTPUTS:
-#   mean_x, sd_x : mean and standard deviation of X.
-#   mean_y, sd_y : mean and standard deviation of Y.
-#   Returns list(a, b) for Y = a*X + b.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Deduce linear transform params
+#'
+#' If Y = a*X + b, the mean and the standard deviation transform as:
+#'
+#' @section Theory & Exam Note:
+#' If Y = a*X + b, the mean and the standard deviation transform as:
+#' mean_y = a * mean_x + b
+#' sd_y   = |a| * sd_x
+#' Taking a > 0 (the usual case; if the exam says Y is a decreasing
+#' function of X, change the sign of a):
+#' a = sd_y / sd_x
+#' b = mean_y - a * mean_x
+#'
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param sd_x Mean and standard deviation of X.
+#' @param mean_y Parameter `mean_y` (see Details).
+#' @param sd_y Mean and standard deviation of Y.
+#' @return List(a, b) for Y = a*X + b.
+#' @export
 deduce_linear_transform_params <- function(mean_x, sd_x, mean_y, sd_y) {
   # Step 1: Slope a = sd_y / sd_x
   a <- sd_y / sd_x
@@ -1864,23 +2036,24 @@ deduce_linear_transform_params <- function(mean_x, sd_x, mean_y, sd_y) {
 }
 
 
-# =====================================================================
-# BLOCK 4: TIME SERIES & INDEXES (CHAPTER 3)
-# =====================================================================
+### BLOCK 4: TIME SERIES & INDEXES (CHAPTER 3)
 
-# ---------------------------------------------------------------------
-# [CAP3-TS-CREATE]  create_timeseries(data, start, frequency)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   No formula: wraps the observations X_1, ..., X_N in a "ts" object that
-#   knows its calendar. frequency = k = observations per year (4 =
-#   quarterly, 12 = monthly). The decomposition functions need it.
-#   Example: create_timeseries(c(5, 7, 6, 9), start = c(2020, 1),
-#   frequency = 4) -> first datum = 1st quarter of 2020.
-# INPUTS & OUTPUTS:
-#   data : observations in time order.  start : c(year, season) of the
-#   first one.  frequency : seasons per year.  Returns a ts object.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Create timeseries
+#'
+#' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
+#'
+#' @section Theory & Exam Note:
+#' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
+#' knows its calendar. frequency = k = observations per year (4 =
+#' quarterly, 12 = monthly). The decomposition functions need it.
+#' Example: create_timeseries(c(5, 7, 6, 9), start = c(2020, 1),
+#' frequency = 4) -> first datum = 1st quarter of 2020.
+#'
+#' @param data Observations in time order.
+#' @param start \code{c(year, season)} of the first observation.
+#' @param frequency Seasons per year.
+#' @return A ts object.
+#' @export
 create_timeseries <- function(data, start, frequency) {
   # Step 1: Build the time series
   time_series <- stats::ts(data, start = start, frequency = frequency)
@@ -1888,21 +2061,23 @@ create_timeseries <- function(data, start, frequency) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-MOVING-AVERAGE]  centered_moving_average(x, k)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Moving average of order k = mean of k consecutive data placed at the
-#   CENTRE of the window; it smooths the seasonality and shows trend-cycle.
-#       k odd :  weights 1/k, 1/k, ..., 1/k
-#       k even:  weights 1/(2k), 1/k, ..., 1/k, 1/(2k)   (k + 1 weights, so
-#                the average falls exactly on an observation)
-#   The first and last values cannot be computed and are NA (k/2 at each
-#   end for even k, (k-1)/2 for odd k).
-# INPUTS & OUTPUTS:
-#   x : numeric vector or ts.  k : order of the moving average.
-#   Returns the moving average (a ts if x is a ts) with NA at the ends.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Centered moving average
+#'
+#' Moving average of order k = mean of k consecutive data placed at the
+#'
+#' @section Theory & Exam Note:
+#' Moving average of order k = mean of k consecutive data placed at the
+#' CENTRE of the window; it smooths the seasonality and shows trend-cycle.
+#' k odd :  weights 1/k, 1/k, ..., 1/k
+#' k even:  weights 1/(2k), 1/k, ..., 1/k, 1/(2k)   (k + 1 weights, so
+#' the average falls exactly on an observation)
+#' The first and last values cannot be computed and are NA (k/2 at each
+#' end for even k, (k-1)/2 for odd k).
+#'
+#' @param x Numeric vector or ts.
+#' @param k Order of the moving average.
+#' @return The moving average (a ts if x is a ts) with NA at the ends.
+#' @export
 centered_moving_average <- function(x, k) {
   # Step 1: Weights (k even: half weight at both ends)
   if (k %% 2 == 0) weights <- c(0.5, rep(1, k - 1), 0.5) / k else weights <- rep(1 / k, k)
@@ -1914,26 +2089,25 @@ centered_moving_average <- function(x, k) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-DECOMP-MULTIPLICATIVE]  seasonal_decomposition_multiplicative(x_ts)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
-#   E, accidental A). UMA method:
-#     1) T*C = centered moving average of order k (k = frequency)
-#     2) E*A = X_t / (T*C)
-#     3) raw seasonal index of each season = mean of its E*A values
-#     4) IVE (seasonal variation indices) = raw indices * k / sum(raw)
-#        so the k indices ADD UP TO k (average index = 1)
-#     5) deseasonalised series D_t = X_t / IVE_season
-#     6) trend line D_t = a + b*t (t = 1..N) by least squares
-#   Forecast = (a + b*t) * IVE_season  (see forecast_timeseries).
-# INPUTS & OUTPUTS:
-#   x_ts : ts object (k = frequency, all values > 0, N >= 2k).
-#   Returns list(type, k, N, start_position, Trend_Cycle,
-#   Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series,
-#   Trend_Coefficients c(a, b), Fitted_Trend).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Seasonal decomposition multiplicative
+#'
+#' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
+#'
+#' @section Theory & Exam Note:
+#' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
+#' E, accidental A). UMA method:
+#' 1) T*C = centered moving average of order k (k = frequency)
+#' 2) E*A = X_t / (T*C)
+#' 3) raw seasonal index of each season = mean of its E*A values
+#' 4) IVE (seasonal variation indices) = raw indices * k / sum(raw)
+#' so the k indices ADD UP TO k (average index = 1)
+#' 5) deseasonalised series D_t = X_t / IVE_season
+#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
+#' Forecast = (a + b*t) * IVE_season  (see forecast_timeseries).
+#'
+#' @param x_ts Ts object (k = frequency, all values > 0, N >= 2k).
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @export
 seasonal_decomposition_multiplicative <- function(x_ts) {
   # Step 1: Period k, number of data N, values and season (1..k) of each datum
   k <- stats::frequency(x_ts)
@@ -1955,32 +2129,33 @@ seasonal_decomposition_multiplicative <- function(x_ts) {
   a <- mean(deseasonalized) - b * mean(t_values)
   # Step 6: Give the calendar back to the series
   to_ts <- function(values) stats::ts(values, start = stats::start(x_ts), frequency = k)
-  return(list(type = "multiplicative", k = k, N = N, start_position = season[1],
-              Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
-              Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
-              Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)))
+  return(list(
+    type = "multiplicative", k = k, N = N, start_position = season[1],
+    Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
+    Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
+    Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-DECOMP-ADDITIVE]  seasonal_decomposition_additive(x_ts)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
-#   A). Same method as the multiplicative one, with differences:
-#     1) T = centered moving average of order k (k = frequency)
-#     2) E + A = X_t - T
-#     3) raw seasonal index of each season = mean of its E + A values
-#     4) IVE = raw indices - mean(raw indices)  -> they ADD UP TO 0
-#     5) deseasonalised series D_t = X_t - IVE_season
-#     6) trend line D_t = a + b*t (t = 1..N) by least squares
-#   Forecast = (a + b*t) + IVE_season  (see forecast_timeseries).
-# INPUTS & OUTPUTS:
-#   x_ts : ts object (k = frequency, N >= 2k).
-#   Returns list(type, k, N, start_position, Trend_Cycle,
-#   Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series,
-#   Trend_Coefficients c(a, b), Fitted_Trend).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Seasonal decomposition additive
+#'
+#' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
+#'
+#' @section Theory & Exam Note:
+#' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
+#' A). Same method as the multiplicative one, with differences:
+#' 1) T = centered moving average of order k (k = frequency)
+#' 2) E + A = X_t - T
+#' 3) raw seasonal index of each season = mean of its E + A values
+#' 4) IVE = raw indices - mean(raw indices)  -> they ADD UP TO 0
+#' 5) deseasonalised series D_t = X_t - IVE_season
+#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
+#' Forecast = (a + b*t) + IVE_season  (see forecast_timeseries).
+#'
+#' @param x_ts Ts object (k = frequency, N >= 2k).
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @export
 seasonal_decomposition_additive <- function(x_ts) {
   # Step 1: Period k, number of data N, values and season (1..k) of each datum
   k <- stats::frequency(x_ts)
@@ -2002,28 +2177,32 @@ seasonal_decomposition_additive <- function(x_ts) {
   a <- mean(deseasonalized) - b * mean(t_values)
   # Step 6: Give the calendar back to the series
   to_ts <- function(values) stats::ts(values, start = stats::start(x_ts), frequency = k)
-  return(list(type = "additive", k = k, N = N, start_position = season[1],
-              Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
-              Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
-              Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)))
+  return(list(
+    type = "additive", k = k, N = N, start_position = season[1],
+    Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
+    Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
+    Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)
+  ))
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-FORECAST]  forecast_timeseries(decomp_obj, periods_future)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
-#   seasonality back:
-#       multiplicative:  forecast_t = (a + b*t) * IVE_season(t)
-#       additive      :  forecast_t = (a + b*t) + IVE_season(t)
-#   season(t) = position inside the year of time t (the series does not
-#   have to start in season 1).
-# INPUTS & OUTPUTS:
-#   decomp_obj : result of seasonal_decomposition_multiplicative() or
-#   seasonal_decomposition_additive().  periods_future : how many future
-#   periods.  Returns data.frame with t, Trend, Seasonal_Index, Forecast.
-# DEPENDENCIES: a decomposition object (it is the input).
-# ---------------------------------------------------------------------
+#' Forecast timeseries
+#'
+#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#'
+#' @section Theory & Exam Note:
+#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#' seasonality back:
+#' multiplicative:  forecast_t = (a + b*t) * IVE_season(t)
+#' additive      :  forecast_t = (a + b*t) + IVE_season(t)
+#' season(t) = position inside the year of time t (the series does not
+#' have to start in season 1).
+#' Dependencies: a decomposition object (it is the input).
+#'
+#' @param decomp_obj Result of seasonal_decomposition_multiplicative() or seasonal_decomposition_additive().
+#' @param periods_future How many future periods.
+#' @return Data.frame with t, Trend, Seasonal_Index, Forecast.
+#' @export
 forecast_timeseries <- function(decomp_obj, periods_future) {
   # Step 1: Future times N+1, N+2, ...
   future_t <- decomp_obj$N + 1:periods_future
@@ -2038,21 +2217,23 @@ forecast_timeseries <- function(decomp_obj, periods_future) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-AUTOCORRELATION]  autocorrelation(data, lag, method = "pearson")
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Correlation of the series with itself shifted k periods (lag k).
-#   method "pearson" (UMA slides): ordinary Pearson correlation between
-#       the pairs (X_t, X_(t+k)), t = 1..N-k, i.e. the first N-k values
-#       against the last N-k values.
-#   method "acf": R's classical estimator (stats::acf), which uses the
-#       global mean and variance; the numbers are slightly different.
-# INPUTS & OUTPUTS:
-#   data : numeric vector or ts.  lag : one or several lags k.
-#   method : "pearson" (default) or "acf".
-#   Returns a named vector (lag_1, lag_2, ...).
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Autocorrelation
+#'
+#' Correlation of the series with itself shifted k periods (lag k).
+#'
+#' @section Theory & Exam Note:
+#' Correlation of the series with itself shifted k periods (lag k).
+#' method "pearson" (UMA slides): ordinary Pearson correlation between
+#' the pairs (X_t, X_(t+k)), t = 1..N-k, i.e. the first N-k values
+#' against the last N-k values.
+#' method "acf": R's classical estimator (stats::acf), which uses the
+#' global mean and variance; the numbers are slightly different.
+#'
+#' @param data Numeric vector or ts.
+#' @param lag One or several lags k.
+#' @param method "pearson" (default) or "acf".
+#' @return A named vector (lag_1, lag_2, ...).
+#' @export
 autocorrelation <- function(data, lag, method = "pearson") {
   # Step 1: Plain vector and its length N
   x <- as.numeric(data)
@@ -2071,19 +2252,21 @@ autocorrelation <- function(data, lag, method = "pearson") {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-SIMPLE-INDEX]  simple_index(x, base_index = 1, base = 100)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Simple index number: value of each period relative to the BASE period:
-#       I_t = X_t / X_base * 100
-#   The base period always has index 100. I_t = 125 means +25% with
-#   respect to the base.
-# INPUTS & OUTPUTS:
-#   x : values in time order.  base_index : POSITION (1, 2, 3...) of the
-#   base period in x.  base : value given to the base (100).
-#   Returns a vector with the index of every period.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Simple index
+#'
+#' Simple index number: value of each period relative to the BASE period:
+#'
+#' @section Theory & Exam Note:
+#' Simple index number: value of each period relative to the BASE period:
+#' I_t = X_t / X_base * 100
+#' The base period always has index 100. I_t = 125 means +25% with
+#' respect to the base.
+#'
+#' @param x Values in time order.
+#' @param base_index POSITION (1, 2, 3.
+#' @param base Value given to the base (100).
+#' @return A vector with the index of every period.
+#' @export
 simple_index <- function(x, base_index = 1, base = 100) {
   # Step 1: I_t = X_t / X_base * 100
   index_values <- as.numeric(x) / x[base_index] * base
@@ -2091,18 +2274,20 @@ simple_index <- function(x, base_index = 1, base = 100) {
 }
 
 
-# ---------------------------------------------------------------------
-# [CAP3-DEFLATE]  deflate(nominal_values, price_index)
-# MATHEMATICAL INTUITION & UMA FORMULA:
-#   Deflating removes the effect of prices: REAL (constant-price) values
-#   from NOMINAL (current-price) values:
-#       real_t = nominal_t / ( price_index_t / 100 )
-#   The price index must have base 100 in the reference period.
-# INPUTS & OUTPUTS:
-#   nominal_values : nominal values in time order.  price_index : price
-#   index (base 100) of each period.  Returns the real values.
-# DEPENDENCIES: none.
-# ---------------------------------------------------------------------
+#' Deflate
+#'
+#' Deflating removes the effect of prices: REAL (constant-price) values
+#'
+#' @section Theory & Exam Note:
+#' Deflating removes the effect of prices: REAL (constant-price) values
+#' from NOMINAL (current-price) values:
+#' real_t = nominal_t / ( price_index_t / 100 )
+#' The price index must have base 100 in the reference period.
+#'
+#' @param nominal_values Nominal values in time order.
+#' @param price_index Price index (base 100) of each period.
+#' @return The real values.
+#' @export
 deflate <- function(nominal_values, price_index) {
   # Step 1: real = nominal / (index / 100)
   real_values <- nominal_values / (price_index / 100)

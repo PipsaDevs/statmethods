@@ -82,12 +82,12 @@ pipsa_discrete_dist_fn_gen <- function(dat) {
 #'   if (x < 0) 0 else if (x < 2) 1 / 9 else if (x < 3) 4 / 9 else 1
 #' }
 #' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = FALSE, include_b = FALSE) # 0
-#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = FALSE)  # 1/9
-#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = TRUE)   # 4/9
+#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = FALSE) # 1/9
+#' pipsa_discrete_interval_prob(F_step, 0, 2, include_a = TRUE, include_b = TRUE) # 4/9
 #'
 #' # Also works directly with a probability distribution map
 #' pmf <- pipsa_gen_prob_dist(0:2, c(1, 2, 1) / 4)
-#' pipsa_discrete_interval_prob(pmf, 0, 2, include_a = FALSE, include_b = TRUE)     # 0.75
+#' pipsa_discrete_interval_prob(pmf, 0, 2, include_a = FALSE, include_b = TRUE) # 0.75
 #' @export
 pipsa_discrete_interval_prob <- function(F, a = -Inf, b = Inf,
                                          include_a = TRUE, include_b = TRUE,
@@ -97,11 +97,11 @@ pipsa_discrete_interval_prob <- function(F, a = -Inf, b = Inf,
     stop("'F' must be a CDF function or a data frame with columns 'x' and 'p'")
   }
   if (!is.numeric(a) || length(a) != 1 || is.na(a) ||
-      !is.numeric(b) || length(b) != 1 || is.na(b)) {
+    !is.numeric(b) || length(b) != 1 || is.na(b)) {
     stop("'a' and 'b' must be single numeric values (or -Inf / Inf)")
   }
   if (!is.logical(include_a) || length(include_a) != 1 || is.na(include_a) ||
-      !is.logical(include_b) || length(include_b) != 1 || is.na(include_b)) {
+    !is.logical(include_b) || length(include_b) != 1 || is.na(include_b)) {
     stop("'include_a' and 'include_b' must be TRUE or FALSE")
   }
   if (!is.numeric(eps) || length(eps) != 1 || is.na(eps) || eps <= 0) {
@@ -399,7 +399,7 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
       stop("automatic truncation needs more than 1e6 points; supply 'max_k'")
     }
   } else if (!is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
-             max_k < 1 || max_k != round(max_k)) {
+    max_k < 1 || max_k != round(max_k)) {
     stop("'max_k' must be a single positive integer")
   }
   x <- seq_len(max_k)
@@ -437,7 +437,7 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
 #' @export
 pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
   if (!is.numeric(lambda) || length(lambda) != 1 || is.na(lambda) ||
-      !is.finite(lambda) || lambda <= 0) {
+    !is.finite(lambda) || lambda <= 0) {
     stop("'lambda' must be a single positive number")
   }
   if (is.null(max_k)) {
@@ -448,7 +448,7 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
       stop("automatic truncation needs more than 1e6 points; supply 'max_k'")
     }
   } else if (!is.numeric(max_k) || length(max_k) != 1 || is.na(max_k) ||
-             max_k < 0 || max_k != round(max_k)) {
+    max_k < 0 || max_k != round(max_k)) {
     stop("'max_k' must be a single non-negative integer")
   }
   x <- 0:max_k
@@ -676,7 +676,7 @@ pipsa_continuous_find_k_cdf <- function(F_expr, lower, upper_search = 100,
     stop("'lower' must be a single finite number")
   }
   if (!is.numeric(upper_search) || length(upper_search) != 1 ||
-      !is.finite(upper_search) || upper_search <= lower) {
+    !is.finite(upper_search) || upper_search <= lower) {
     stop("'upper_search' must be a single finite number greater than 'lower'")
   }
 
@@ -689,7 +689,8 @@ pipsa_continuous_find_k_cdf <- function(F_expr, lower, upper_search = 100,
   if (length(idx) > 0) {
     i <- idx[1]
     k_val <- uniroot(function(x) F_expr(x) - 1, c(xs[i], xs[i + 1]),
-                     tol = 1e-10)$root
+      tol = 1e-10
+    )$root
   } else {
     # Case 2: tangent root fallback (touches 1 without crossing)
     i_min <- which.min(abs(ys))
@@ -743,7 +744,7 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
     stop("'lower' must be a single finite number")
   }
   if (!is.numeric(upper_search) || length(upper_search) != 1 ||
-      !is.finite(upper_search) || upper_search <= lower) {
+    !is.finite(upper_search) || upper_search <= lower) {
     stop("'upper_search' must be a single finite number greater than 'lower'")
   }
 

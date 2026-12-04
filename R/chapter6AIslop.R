@@ -21,8 +21,10 @@
 #' \code{quasisd}, \code{var_biased}, and \code{proportion}
 #' @examples
 #' # Class exercise (slide 11): scores 0:5 with absolute frequencies
-#' pipsa_point_estimators(0:5, ni = c(10, 8, 12, 9, 7, 3),
-#'                        prop_cond = function(v) v >= 2)
+#' pipsa_point_estimators(0:5,
+#'   ni = c(10, 8, 12, 9, 7, 3),
+#'   prop_cond = function(v) v >= 2
+#' )
 #' @export
 pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
   if (!is.numeric(x) || length(x) == 0 || anyNA(x) || !all(is.finite(x))) {
@@ -30,7 +32,7 @@ pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
   }
   if (!is.null(ni)) {
     if (!is.numeric(ni) || length(ni) != length(x) || anyNA(ni) ||
-        any(ni < 0) || any(ni != round(ni))) {
+      any(ni < 0) || any(ni != round(ni))) {
       stop("'ni' must be non-negative integers with the same length as 'x'")
     }
     raw <- rep(x, ni)
@@ -284,9 +286,11 @@ pipsa_sample_size_prop <- function(E, alpha = 0.05, p = 0.5, N = Inf,
 #' \code{margin}, and \code{ci}
 #' @examples
 #' # Class exercise (24-11-2): small normal sample, unknown variance
-#' x <- c(2.2, 2.66, 2.74, 3.41, 2.46, 2.96, 3.34, 2.16, 2.46, 2.71,
-#'        2.04, 3.74, 3.24, 3.92, 2.38, 2.82, 2.2, 2.42, 2.82, 2.84,
-#'        4.22, 3.64, 1.77, 3.44, 1.53)
+#' x <- c(
+#'   2.2, 2.66, 2.74, 3.41, 2.46, 2.96, 3.34, 2.16, 2.46, 2.71,
+#'   2.04, 3.74, 3.24, 3.92, 2.38, 2.82, 2.2, 2.42, 2.82, 2.84,
+#'   4.22, 3.64, 1.77, 3.44, 1.53
+#' )
 #' pipsa_ci_mean(alpha = 0.05, x = x)$ci
 #' @export
 pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
@@ -523,7 +527,7 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' @examples
 #' # Class exercise (24-11): fever medication, Welch UMA CI at 90%
 #' before <- c(39.3, 39.7, 39.9, 40.0, 38.9, 39.7, 39.3)
-#' after  <- c(38.1, 38.0, 38.3, 37.9, 38.7, 38.3, 37.0)
+#' after <- c(38.1, 38.0, 38.3, 37.9, 38.7, 38.3, 37.0)
 #' pipsa_ci_diff_means(alpha = 0.10, x1 = after, x2 = before, equal_var = FALSE)$ci
 #' @export
 pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
@@ -564,11 +568,15 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
 
   if (!is.null(x1)) {
     if (anyNA(x1) || !all(is.finite(x1))) stop("'x1' must contain finite numbers without NA")
-    xbar1 <- mean(x1); s1 <- sd(x1); n1 <- length(x1)
+    xbar1 <- mean(x1)
+    s1 <- sd(x1)
+    n1 <- length(x1)
   }
   if (!is.null(x2)) {
     if (anyNA(x2) || !all(is.finite(x2))) stop("'x2' must contain finite numbers without NA")
-    xbar2 <- mean(x2); s2 <- sd(x2); n2 <- length(x2)
+    xbar2 <- mean(x2)
+    s2 <- sd(x2)
+    n2 <- length(x2)
   }
   if (is.null(s1) && !is.null(s1_sq)) s1 <- sqrt(s1_sq)
   if (is.null(s2) && !is.null(s2_sq)) s2 <- sqrt(s2_sq)
@@ -609,7 +617,7 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
       f_ratio <- s1^2 / s2^2
       if (is.null(equal_var)) {
         equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-                     f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
+          f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
       }
       if (equal_var) {
         sp <- sqrt(((n1 - 1) * s1^2 + (n2 - 1) * s2^2) / (n1 + n2 - 2))
@@ -673,11 +681,13 @@ pipsa_ci_ratio_variances <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
   }
   if (!is.null(x1)) {
     if (anyNA(x1) || !all(is.finite(x1))) stop("'x1' must contain finite numbers without NA")
-    s1_sq <- var(x1); n1 <- length(x1)
+    s1_sq <- var(x1)
+    n1 <- length(x1)
   }
   if (!is.null(x2)) {
     if (anyNA(x2) || !all(is.finite(x2))) stop("'x2' must contain finite numbers without NA")
-    s2_sq <- var(x2); n2 <- length(x2)
+    s2_sq <- var(x2)
+    n2 <- length(x2)
   }
   if (is.null(s1_sq) && !is.null(s1)) s1_sq <- s1^2
   if (is.null(s2_sq) && !is.null(s2)) s2_sq <- s2^2
@@ -716,8 +726,10 @@ pipsa_ci_ratio_variances <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
 #' \code{ci}
 #' @examples
 #' # Jan 2026 exam (Ex 5): 40/250 vs 58/260 at alpha = 0.03
-#' pipsa_ci_diff_proportions(alpha = 0.03, n1 = 250, n2 = 260,
-#'                           succ1 = 40, succ2 = 58)$ci
+#' pipsa_ci_diff_proportions(
+#'   alpha = 0.03, n1 = 250, n2 = 260,
+#'   succ1 = 40, succ2 = 58
+#' )$ci
 #' @export
 pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
                                       p1 = NULL, p2 = NULL,
@@ -808,16 +820,22 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #' \code{one_sided_bound}, \code{equal_var}, and \code{f_ratio}
 #' @examples
 #' # Class exercise (25-11-1): coin flip 15/20, Ha: p > 0.5 (exact binomial)
-#' pipsa_hypothesis_test("proportion", alpha = 0.05, alternative = "greater",
-#'                       null_value = 0.5, n1 = 20, succ1 = 15,
-#'                       exact_binomial = TRUE)$p_value
+#' pipsa_hypothesis_test("proportion",
+#'   alpha = 0.05, alternative = "greater",
+#'   null_value = 0.5, n1 = 20, succ1 = 15,
+#'   exact_binomial = TRUE
+#' )$p_value
 #'
 #' # Class exercise (25-11-2): normal sample n = 25, Ha: mu != 2
-#' x <- c(2.2, 2.66, 2.74, 3.41, 2.46, 2.96, 3.34, 2.16, 2.46, 2.71,
-#'        2.04, 3.74, 3.24, 3.92, 2.38, 2.82, 2.2, 2.42, 2.82, 2.84,
-#'        4.22, 3.64, 1.77, 3.44, 1.53)
-#' pipsa_hypothesis_test("mean", alpha = 0.05, alternative = "!=",
-#'                       null_value = 2, x1 = x)$decision
+#' x <- c(
+#'   2.2, 2.66, 2.74, 3.41, 2.46, 2.96, 3.34, 2.16, 2.46, 2.71,
+#'   2.04, 3.74, 3.24, 3.92, 2.38, 2.82, 2.2, 2.42, 2.82, 2.84,
+#'   4.22, 3.64, 1.77, 3.44, 1.53
+#' )
+#' pipsa_hypothesis_test("mean",
+#'   alpha = 0.05, alternative = "!=",
+#'   null_value = 2, x1 = x
+#' )$decision
 #' @export
 pipsa_hypothesis_test <- function(type, alpha = 0.05,
                                   alternative = "two.sided",
@@ -834,15 +852,20 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
                                   s_biased = FALSE, equal_var = NULL,
                                   paired = FALSE, exact_binomial = FALSE,
                                   N = Inf, round_welch_df = FALSE) {
-  type <- match.arg(type, c("mean", "variance", "proportion", "poisson",
-                            "diff_means", "ratio_var", "diff_prop"))
+  type <- match.arg(type, c(
+    "mean", "variance", "proportion", "poisson",
+    "diff_means", "ratio_var", "diff_prop"
+  ))
   if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
     stop("'alpha' must be a single number in (0, 1)")
   }
   alt <- switch(alternative,
-    "!=" = "two.sided", "two.sided" = "two.sided",
-    "<" = "less", "less" = "less",
-    ">" = "greater", "greater" = "greater",
+    "!=" = "two.sided",
+    "two.sided" = "two.sided",
+    "<" = "less",
+    "less" = "less",
+    ">" = "greater",
+    "greater" = "greater",
     stop("'alternative' must be 'two.sided' ('!='), 'less' ('<'), or 'greater' ('>')")
   )
 
@@ -867,9 +890,12 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
     n1 <- length(x1)
     if (type %in% c("proportion", "diff_prop")) {
       if (!all(x1 %in% c(0, 1))) stop("raw 'x1' for proportion test must contain only 0 and 1")
-      succ1 <- sum(x1); p1 <- mean(x1)
+      succ1 <- sum(x1)
+      p1 <- mean(x1)
     } else {
-      mean1 <- mean(x1); s1 <- sd(x1); s1_sq <- var(x1)
+      mean1 <- mean(x1)
+      s1 <- sd(x1)
+      s1_sq <- var(x1)
     }
   }
   if (!is.null(x2)) {
@@ -877,9 +903,12 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
     n2 <- length(x2)
     if (type == "diff_prop") {
       if (!all(x2 %in% c(0, 1))) stop("raw 'x2' for proportion test must contain only 0 and 1")
-      succ2 <- sum(x2); p2 <- mean(x2)
+      succ2 <- sum(x2)
+      p2 <- mean(x2)
     } else {
-      mean2 <- mean(x2); s2 <- sd(x2); s2_sq <- var(x2)
+      mean2 <- mean(x2)
+      s2 <- sd(x2)
+      s2_sq <- var(x2)
     }
   }
 
@@ -899,17 +928,21 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
   if (s_biased) {
     if (is.null(x1) && !is.null(s1)) {
       if (is.null(n1) || n1 < 2) stop("'n1' must be >= 2 when 's_biased = TRUE'")
-      s1 <- s1 * sqrt(n1 / (n1 - 1)); s1_sq <- s1^2
+      s1 <- s1 * sqrt(n1 / (n1 - 1))
+      s1_sq <- s1^2
     }
     if (is.null(x2) && !is.null(s2)) {
       if (is.null(n2) || n2 < 2) stop("'n2' must be >= 2 when 's_biased = TRUE'")
-      s2 <- s2 * sqrt(n2 / (n2 - 1)); s2_sq <- s2^2
+      s2 <- s2 * sqrt(n2 / (n2 - 1))
+      s2_sq <- s2^2
     }
   }
 
   if (is.null(null_value)) {
     null_value <- switch(type,
-      ratio_var = 1, diff_means = 0, diff_prop = 0,
+      ratio_var = 1,
+      diff_means = 0,
+      diff_prop = 0,
       stop("missing 'null_value' (H0 value) for type = '", type, "'")
     )
   }
@@ -940,8 +973,10 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
   }
 
   sym_ci <- function(est, se, qf_fn) {
-    two <- c(lower = est - qf_fn(1 - alpha / 2) * se,
-             upper = est + qf_fn(1 - alpha / 2) * se)
+    two <- c(
+      lower = est - qf_fn(1 - alpha / 2) * se,
+      upper = est + qf_fn(1 - alpha / 2) * se
+    )
     one <- if (alt == "less") {
       c(lower = -Inf, upper = est + qf_fn(1 - alpha) * se)
     } else if (alt == "greater") {
@@ -1020,8 +1055,10 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
         pval <- 1 - pbinom(k_obs - 1, n1, null_value)
         crit <- qbinom(1 - alpha, n1, null_value) + 1
       } else {
-        pval <- min(1, 2 * min(pbinom(k_obs, n1, null_value),
-                               1 - pbinom(k_obs - 1, n1, null_value)))
+        pval <- min(1, 2 * min(
+          pbinom(k_obs, n1, null_value),
+          1 - pbinom(k_obs - 1, n1, null_value)
+        ))
         c_lo <- qbinom(alpha / 2, n1, null_value)
         if (pbinom(c_lo, n1, null_value) > alpha / 2) c_lo <- c_lo - 1
         c_hi <- qbinom(1 - alpha / 2, n1, null_value) + 1
@@ -1073,7 +1110,7 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
         f_ratio <- s1_sq / s2_sq
         if (is.null(equal_var)) {
           equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-                       f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
+            f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
         }
         if (equal_var) {
           sp <- sqrt(((n1 - 1) * s1_sq + (n2 - 1) * s2_sq) / (n1 + n2 - 2))
@@ -1103,7 +1140,7 @@ pipsa_hypothesis_test <- function(type, alpha = 0.05,
   } else if (type == "ratio_var") {
     if (null_value <= 0) stop("'null_value' must be positive for 'ratio_var'")
     if (is.null(n2) || n1 < 2 || n2 < 2 || is.null(s1_sq) || is.null(s2_sq) ||
-        s1_sq <= 0 || s2_sq <= 0) {
+      s1_sq <= 0 || s2_sq <= 0) {
       stop("'ratio_var' needs n1, n2 >= 2 and positive variances")
     }
     f_ratio <- s1_sq / s2_sq
@@ -1196,8 +1233,11 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05) {
     critical = crit,
     p_value = pval,
     reject = rej,
-    decision = if (rej) "REJECT H0 (dependent / not homogeneous)"
-               else "ACCEPT H0 (independent / homogeneous)",
+    decision = if (rej) {
+      "REJECT H0 (dependent / not homogeneous)"
+    } else {
+      "ACCEPT H0 (independent / homogeneous)"
+    },
     expected = e
   )
 }
@@ -1242,7 +1282,7 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05) {
 #' pipsa_chisq_gof(c(200, 220, 150, 68, 25, 10, 4), dist = "poisson", values = 0:6)
 #' @export
 pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL,
-                            probs = NULL, dist = NULL, values = NULL,breaks = NULL, binomial_size = NULL,
+                            probs = NULL, dist = NULL, values = NULL, breaks = NULL, binomial_size = NULL,
                             params = NULL, m = 0,
                             merge_rule = c("smaller", "right")) {
   merge_rule <- match.arg(merge_rule)
@@ -1392,8 +1432,11 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL,
     critical = crit,
     p_value = pval,
     reject = rej,
-    decision = if (rej) "REJECT H0 (does NOT follow distribution)"
-               else "ACCEPT H0 (consistent with distribution)",
+    decision = if (rej) {
+      "REJECT H0 (does NOT follow distribution)"
+    } else {
+      "ACCEPT H0 (consistent with distribution)"
+    },
     table = tbl
   )
 }
