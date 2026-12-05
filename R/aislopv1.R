@@ -57,7 +57,9 @@
 
 # [HEADER-OPTIONS]
 # Show up to 15 significant digits so print() hides nothing.
-options(digits = 15)
+# Not set here on purpose: package code must not change the user's session.
+# Run it yourself at the top of your exam script:
+#   options(digits = 15)
 
 
 #' Truncate to 4 decimals (Moodle)

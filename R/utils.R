@@ -22,17 +22,20 @@
 #' @param string A string to print before the number (default is empty)
 #' @param round The number of decimals to round to (default is 5)
 #' @param reverse Logical; if TRUE prints the number before \code{string}
+#' @param digits Significant digits used when printing a vector (default 15,
+#' so nothing is hidden by R's default of 7)
 #' @return The number printed on the console with correct rounding
 #' @examples
 #' pipsa_print(3.14159)
 #' pipsa_print(c(1.234567, 2.345678), "Values:", round = 3)
 #' pipsa_print(42, "units", reverse = TRUE)
 #' @export
-pipsa_print <- function(x, string = "", round = 5, reverse = FALSE) {
+pipsa_print <- function(x, string = "", round = 5, reverse = FALSE,
+                        digits = 15) {
   val <- if (is.numeric(x)) base::round(x, round) else x
   if (length(x) > 1) {
     print(string)
-    print(val)
+    print(val, digits = digits)
   } else {
     if (reverse == TRUE) {
       print(paste(val, string))
@@ -70,13 +73,16 @@ pipsa_trunc4 <- function(x) {
 #'
 #' @param x Numeric, vector, or list/data.frame.
 #' @param label Optional text.
+#' @param digits Significant digits used for the exact values (default 15).
 #' @return Prints summary to console and returns x invisibly.
 #' @examples
 #' pipsa_show(c(lower = 1.23456789, upper = 2.3456789), "95% CI:")
 #' pipsa_show(list(mean = 3.14159265, n = 10))
 #' @export
-pipsa_show <- function(x, label = "") {
+pipsa_show <- function(x, label = "", digits = 15) {
   # ---- [OUTPUT] ----
+  op <- options(digits = digits)
+  on.exit(options(op), add = TRUE)
   tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   if (nzchar(label)) cat(label, "\n", sep = "")
 

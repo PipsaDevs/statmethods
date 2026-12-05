@@ -60,9 +60,8 @@
 # ==============================================================================
 
 
-### UTILITIES (Always paste options(digits = 15) at top of exam script)
-### pipsa_trunc4(), pipsa_show() and pipsa_parse() live in R/utils.R.
-options(digits = 15)
+### UTILITIES: pipsa_trunc4(), pipsa_show() and pipsa_parse() live in R/utils.R.
+### The functions below that print exact values set digits = 15 locally.
 
 ### CHAPTER 4: PROBABILITY, TOTAL PROBABILITY & BAYES
 
@@ -2034,6 +2033,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
                      # Options
                      s_biased = FALSE, equal_var = NULL, paired = FALSE,
                      exact_binomial = FALSE, N = Inf, round_welch_df = FALSE) {
+  op <- options(digits = 15) # show exact values in full; restored on exit
+  on.exit(options(op), add = TRUE)
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
   tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   type <- match.arg(type, c(
@@ -2438,6 +2439,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
 #' pipsa_chisq_independence(tab, alpha = 0.05)
 #' @export
 pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
+  op <- options(digits = 15) # show exact values in full; restored on exit
+  on.exit(options(op), add = TRUE)
   # ---- [1. GUARDS & INPUTS] ----
   tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   if (!is.null(conf)) alpha <- 1 - conf
@@ -2511,6 +2514,8 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
                             dist = NULL, values = NULL, breaks = NULL,
                             binomial_size = NULL, params = NULL, m = 0,
                             merge_rule = c("smaller", "right"), conf = NULL) {
+  op <- options(digits = 15) # show exact values in full; restored on exit
+  on.exit(options(op), add = TRUE)
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
   tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   merge_rule <- match.arg(merge_rule)
