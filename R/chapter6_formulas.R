@@ -14,6 +14,172 @@
 # ==============================================================================
 
 
+### CHAPTER 6 HELPERS (used by the functions below; paste them too)
+
+#' Truncate to 4 decimals
+#'
+#' Cuts (never rounds) a number to 4 decimals, as Moodle expects.
+#'
+#' @param v Numeric vector (or matrix) to truncate.
+#' @return `v` truncated to 4 decimals.
+#' @noRd
+.pipsa_tr <- function(v) {
+  sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
+}
+
+#' Check the significance level
+#'
+#' Turns a confidence level into `alpha = 1 - conf` and checks that alpha is a
+#' single number in (0, 1).
+#'
+#' @param alpha Significance level in (0, 1).
+#' @param conf Optional confidence level; overrides `alpha` when given.
+#' @return The checked alpha.
+#' @noRd
+.pipsa_alpha <- function(alpha, conf = NULL) {
+  if (!is.null(conf)) alpha <- 1 - conf
+  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
+    stop("alpha must be a scalar in (0, 1); alpha = 1 - conf")
+  }
+  alpha
+}
+
+#' Raw sample from data or a frequency table
+#'
+#' Checks a sample and expands it when frequencies are given.
+#'
+#' @param x Numeric vector of observations (or distinct values if `ni` is
+#'   given), or `NULL`.
+#' @param ni Optional non-negative integer frequencies matching `x`.
+#' @param name Name of the sample in error messages ("x", "x1" or "x2").
+#' @return The raw observations, or `NULL` when `x` is `NULL`.
+#' @noRd
+.pipsa_raw <- function(x, ni = NULL, name = "x") {
+  ni_name <- sub("^x", "ni", name)
+  if (is.null(x)) {
+    if (!is.null(ni)) stop(ni_name, " was given without ", name)
+    return(NULL)
+  }
+  if (anyNA(x) || !all(is.finite(x))) stop(name, " must be finite numeric with no NA")
+  if (is.null(ni)) return(x)
+  if (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni))) {
+    stop(ni_name, " must be non-negative integers with the same length as ", name)
+  }
+  rep(x, ni)
+}
+
+#' Standard error and pivot of one sample mean
+#'
+#' Applies the course rule: known sigma or n > 30 -> Normal; unknown sigma and
+#' n <= 30 -> t(n - 1). Multiplies by the finite population correction when N
+#' is finite.
+#'
+#' @param n Sample size (number of observations).
+#' @param sigma Population SD, or `NULL` when unknown.
+#' @param s Sample quasi-SD (used when `sigma` is `NULL`).
+#' @param N Population size (default `Inf`, no correction).
+#' @return List($se, $df (NA for the Normal), $method).
+#' @noRd
+.pipsa_mean_se <- function(n, sigma = NULL, s = NULL, N = Inf) {
+  fpc <- if (is.finite(N)) sqrt((N - n) / (N - 1)) else 1
+  known <- !is.null(sigma)
+  df <- if (known || n > 30) NA_real_ else n - 1
+  method <- if (known) {
+    "Normal (known sigma)"
+  } else if (is.na(df)) {
+    "Normal (unknown sigma, n > 30)"
+  } else {
+    paste0("t(", df, ")")
+  }
+  list(se = ((if (known) sigma else s) / sqrt(n)) * fpc, df = df, method = method)
+}
+
+#' Standard error of a difference of two means
+#'
+#' Course rule: both sigmas known -> Normal; n1 + n2 > 30 -> Normal with the
+#' sample variances; otherwise a preliminary F test (unless `equal_var` is
+#' given) chooses the pooled t(n1 + n2 - 2) or the Welch UMA t(f), with
+#' f = (v1 + v2)^2 / (v1^2 / (n1 + 1) + v2^2 / (n2 + 1)) - 2.
+#'
+#' @param n1 Size of sample 1.
+#' @param n2 Size of sample 2.
+#' @param s1_sq Quasi-variance of sample 1.
+#' @param s2_sq Quasi-variance of sample 2.
+#' @param sigma1 Population SD of sample 1, or `NULL` when unknown.
+#' @param sigma2 Population SD of sample 2, or `NULL` when unknown.
+#' @param alpha Significance level of the preliminary F test.
+#' @param equal_var `TRUE`/`FALSE` to skip the F test, or `NULL` to run it.
+#' @param round_welch_df Logical; round the Welch degrees of freedom.
+#' @return List($case ("known", "large", "pooled" or "welch"), $se, $df (NA for
+#'   the Normal), $sp, $f_ratio, $equal_var).
+#' @noRd
+.pipsa_two_means_se <- function(n1, n2, s1_sq, s2_sq, sigma1 = NULL, sigma2 = NULL,
+                                alpha = 0.05, equal_var = NULL, round_welch_df = FALSE) {
+  df <- NA_real_
+  sp <- NA_real_
+  f_ratio <- NA_real_
+  if (!is.null(sigma1) && !is.null(sigma2)) {
+    case <- "known"
+    se <- sqrt(sigma1^2 / n1 + sigma2^2 / n2)
+  } else if (n1 + n2 > 30) {
+    case <- "large"
+    se <- sqrt(s1_sq / n1 + s2_sq / n2)
+  } else {
+    f_ratio <- s1_sq / s2_sq
+    if (is.null(equal_var)) {
+      equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
+        f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
+    }
+    if (equal_var) {
+      case <- "pooled"
+      sp <- sqrt(((n1 - 1) * s1_sq + (n2 - 1) * s2_sq) / (n1 + n2 - 2))
+      se <- sp * sqrt(1 / n1 + 1 / n2)
+      df <- n1 + n2 - 2
+    } else {
+      case <- "welch"
+      v1 <- s1_sq / n1
+      v2 <- s2_sq / n2
+      f_val <- (v1 + v2)^2 / (v1^2 / (n1 + 1) + v2^2 / (n2 + 1)) - 2
+      df <- if (round_welch_df) max(1, round(f_val)) else f_val
+      se <- sqrt(v1 + v2)
+    }
+  }
+  list(case = case, se = se, df = df, sp = sp, f_ratio = f_ratio, equal_var = equal_var)
+}
+
+#' Quantile and distribution functions of a z or t pivot
+#'
+#' @param df Degrees of freedom of the t distribution, or `NA` for N(0, 1).
+#' @return List($q, $p) with the quantile and cumulative distribution functions.
+#' @noRd
+.pipsa_pivot <- function(df = NA_real_) {
+  if (is.na(df)) {
+    list(q = qnorm, p = pnorm)
+  } else {
+    list(q = function(v) qt(v, df), p = function(v) pt(v, df))
+  }
+}
+
+#' Print a chi-square test result
+#'
+#' Prints the exact values and the Moodle values (truncated to 4 decimals).
+#'
+#' @param stat Value of the chi-square statistic.
+#' @param crit Critical value of the test.
+#' @param pval P-value of the test.
+#' @return `NULL`, invisibly; called for its printed output.
+#' @noRd
+.pipsa_print_chisq <- function(stat, crit, pval) {
+  cat("Exact  : chi2 =", stat, "| crit =", crit, "| p-value =", pval, "\n")
+  cat(
+    "Moodle : chi2 =", sprintf("%.4f", .pipsa_tr(stat)),
+    "| crit =", sprintf("%.4f", .pipsa_tr(crit)),
+    "| p =", sprintf("%.4f", .pipsa_tr(pval)), "\n"
+  )
+  invisible(NULL)
+}
+
+
 ### CHAPTER 6A: POINT ESTIMATION, SAMPLING DISTRIBUTIONS & SAMPLE SIZE
 
 #' Point estimators
@@ -44,15 +210,7 @@
 #' @export
 pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
-  if (!is.null(ni)) {
-    if (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni))) {
-      stop("ni must be non-negative integers with the same length as x")
-    }
-    raw <- rep(x, ni)
-  } else {
-    raw <- x
-  }
+  raw <- .pipsa_raw(x, ni)
   n <- length(raw)
   if (n < 2) stop("At least 2 observations are needed to compute quasi-variance")
 
@@ -123,26 +281,18 @@ pipsa_sampling_mean_prob <- function(mu, n, a = -Inf, b = Inf,
   }
 
   # ---- [2. CORE MATH - EDIT HERE] ----
-  fpc <- if (is.finite(N)) sqrt((N - n) / (N - 1)) else 1
-
-  if (!is.null(sigma)) {
-    se <- (sigma / sqrt(n)) * fpc
+  piv <- .pipsa_mean_se(n, sigma, s, N)
+  se <- piv$se
+  if (is.na(piv$df)) {
     prob <- pnorm(b, mu, se) - pnorm(a, mu, se)
-    dist <- "Normal (known sigma)"
-  } else if (n > 30) {
-    se <- (s / sqrt(n)) * fpc
-    prob <- pnorm(b, mu, se) - pnorm(a, mu, se)
-    dist <- "Normal (unknown sigma, n > 30)"
   } else {
-    se <- (s / sqrt(n)) * fpc
-    pa <- if (is.infinite(a)) 0 else pt((a - mu) / se, df = n - 1)
-    pb <- if (is.infinite(b)) 1 else pt((b - mu) / se, df = n - 1)
+    pa <- if (is.infinite(a)) 0 else pt((a - mu) / se, df = piv$df)
+    pb <- if (is.infinite(b)) 1 else pt((b - mu) / se, df = piv$df)
     prob <- pb - pa
-    dist <- paste0("t(", n - 1, ")")
   }
 
   # ---- [3. OUTPUT] ----
-  list(dist = dist, se = se, prob = prob)
+  list(dist = piv$method, se = se, prob = prob)
 }
 
 #' Sampling variance probability
@@ -216,10 +366,7 @@ pipsa_sampling_var_prob <- function(sigma_sq = NULL, n, s2_low = 0, s2_high = In
 pipsa_sample_size_mean <- function(E, alpha = 0.05, sigma, N = Inf,
                                    current_n = 0, conf = NULL) {
   # ---- [1. GUARDS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1); alpha = 1 - conf")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (E <= 0 || sigma <= 0) stop("E and sigma must be > 0")
 
   # ---- [2. CORE MATH] ----
@@ -255,10 +402,7 @@ pipsa_sample_size_mean <- function(E, alpha = 0.05, sigma, N = Inf,
 pipsa_sample_size_prop <- function(E, alpha = 0.05, p = 0.5, N = Inf,
                                    current_n = 0, conf = NULL) {
   # ---- [1. GUARDS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1); alpha = 1 - conf")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (E <= 0 || p <= 0 || p >= 1) stop("E must be > 0 and p in (0, 1)")
 
   # ---- [2. CORE MATH] ----
@@ -319,16 +463,9 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
                           s = NULL, s_sq = NULL,
                           s_biased = FALSE, N = Inf, conf = NULL) {
   # ---- [1. GUARDS & INPUTS - DO NOT EDIT] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1); use conf = 0.95 for confidence level")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (!is.null(x)) {
-    if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
-    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
-      stop("ni must be non-negative integers with the same length as x")
-    }
-    raw <- if (!is.null(ni)) rep(x, ni) else x
+    raw <- .pipsa_raw(x, ni)
     xbar <- mean(raw)
     s <- sd(raw)
     n <- length(raw)
@@ -349,27 +486,14 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
   }
 
   # ---- [2. CORE MATH - EDIT HERE] ----
-  fpc <- if (is.finite(N)) sqrt((N - n) / (N - 1)) else 1
-
-  if (!is.null(sigma)) {
-    se <- (sigma / sqrt(n)) * fpc
-    crit <- qnorm(1 - alpha / 2)
-    method <- "Normal (known sigma)"
-  } else if (n > 30) {
-    se <- (s / sqrt(n)) * fpc
-    crit <- qnorm(1 - alpha / 2)
-    method <- "Normal (unknown sigma, n > 30)"
-  } else {
-    se <- (s / sqrt(n)) * fpc
-    crit <- qt(1 - alpha / 2, n - 1)
-    method <- paste0("t(", n - 1, ")")
-  }
-
+  piv <- .pipsa_mean_se(n, sigma, s, N)
+  se <- piv$se
+  crit <- if (is.na(piv$df)) qnorm(1 - alpha / 2) else qt(1 - alpha / 2, piv$df)
   margin <- crit * se
   ci <- c(lower = xbar - margin, upper = xbar + margin)
 
   # ---- [3. OUTPUT] ----
-  list(method = method, estimate = xbar, se = se, crit = crit, margin = margin, ci = ci)
+  list(method = piv$method, estimate = xbar, se = se, crit = crit, margin = margin, ci = ci)
 }
 
 #' CI variance
@@ -402,16 +526,9 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
                               s = NULL, s_sq = NULL, s2 = NULL,
                               n = NULL, s_biased = FALSE, conf = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (!is.null(x)) {
-    if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
-    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
-      stop("ni must be non-negative integers with the same length as x")
-    }
-    raw <- if (!is.null(ni)) rep(x, ni) else x
+    raw <- .pipsa_raw(x, ni)
     s_sq <- var(raw)
     n <- length(raw)
   }
@@ -455,10 +572,7 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
 pipsa_ci_proportion <- function(alpha = 0.05, n, p_hat = NULL,
                                 successes = NULL, conf = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (missing(n) || is.null(n) || n < 1) stop("n must be >= 1")
   if (is.null(p_hat) && is.null(successes)) stop("Provide either p_hat or successes")
   if (is.null(p_hat)) {
@@ -499,16 +613,9 @@ pipsa_ci_proportion <- function(alpha = 0.05, n, p_hat = NULL,
 pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
                              lambda_hat = NULL, n = NULL, conf = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (!is.null(x)) {
-    if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
-    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
-      stop("ni must be non-negative integers with the same length as x")
-    }
-    raw <- if (!is.null(ni)) rep(x, ni) else x
+    raw <- .pipsa_raw(x, ni)
     lambda_hat <- mean(raw)
     n <- length(raw)
   }
@@ -590,10 +697,7 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
                                 s_biased = FALSE, equal_var = NULL, paired = FALSE,
                                 round_welch_df = FALSE, conf = NULL) {
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
 
   if (paired) {
     if (is.null(x1) || is.null(x2) || length(x1) != length(x2)) {
@@ -605,21 +709,13 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
     if (length(x1) < 2) stop("paired = TRUE needs at least 2 pairs")
   } else {
     if (!is.null(x1)) {
-      if (anyNA(x1) || !all(is.finite(x1))) stop("x1 must be finite numeric with no NA")
-      if (!is.null(ni1) && (length(ni1) != length(x1) || anyNA(ni1) || any(ni1 < 0) || any(ni1 != round(ni1)))) {
-        stop("ni1 must be non-negative integers with the same length as x1")
-      }
-      raw1 <- if (!is.null(ni1)) rep(x1, ni1) else x1
+      raw1 <- .pipsa_raw(x1, ni1, "x1")
       xbar1 <- mean(raw1)
       s1 <- sd(raw1)
       n1 <- length(raw1)
     }
     if (!is.null(x2)) {
-      if (anyNA(x2) || !all(is.finite(x2))) stop("x2 must be finite numeric with no NA")
-      if (!is.null(ni2) && (length(ni2) != length(x2) || anyNA(ni2) || any(ni2 < 0) || any(ni2 != round(ni2)))) {
-        stop("ni2 must be non-negative integers with the same length as x2")
-      }
-      raw2 <- if (!is.null(ni2)) rep(x2, ni2) else x2
+      raw2 <- .pipsa_raw(x2, ni2, "x2")
       xbar2 <- mean(raw2)
       s2 <- sd(raw2)
       n2 <- length(raw2)
@@ -664,51 +760,29 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
     diff_m <- mean(d)
     se <- sd(d) / sqrt(nd)
     if (nd > 30) {
-      crit <- qnorm(1 - alpha / 2)
       method <- "Paired Normal (n > 30)"
     } else {
       df <- nd - 1
-      crit <- qt(1 - alpha / 2, df)
       method <- paste0("Paired t(", df, ")")
     }
     equal_var <- NA
-  } else if (!is.null(sigma1) && !is.null(sigma2)) {
-    # Case 1: Known population sigmas
-    diff_m <- xbar1 - xbar2
-    se <- sqrt(sigma1^2 / n1 + sigma2^2 / n2)
-    crit <- qnorm(1 - alpha / 2)
-    method <- "Normal (known sigmas)"
-  } else if (n1 + n2 > 30) {
-    # Case 2: Unknown sigmas, large samples (n1 + n2 > 30)
-    diff_m <- xbar1 - xbar2
-    se <- sqrt(s1^2 / n1 + s2^2 / n2)
-    crit <- qnorm(1 - alpha / 2)
-    method <- "Normal (unknown sigmas, n1 + n2 > 30)"
   } else {
-    # Case 3 & 4: Small samples (n1 + n2 <= 30) -> preliminary F if equal_var is NULL
+    # Cases 1-4: known sigmas, n1 + n2 > 30, pooled t or Welch UMA t
     diff_m <- xbar1 - xbar2
-    f_ratio <- s1^2 / s2^2
-    if (is.null(equal_var)) {
-      equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-        f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
-    }
-    if (equal_var) {
-      sp <- sqrt(((n1 - 1) * s1^2 + (n2 - 1) * s2^2) / (n1 + n2 - 2))
-      se <- sp * sqrt(1 / n1 + 1 / n2)
-      df <- n1 + n2 - 2
-      crit <- qt(1 - alpha / 2, df)
-      method <- paste0("Pooled t(", df, "), sp = ", sprintf("%.4f", sp))
-    } else {
-      v1 <- s1^2 / n1
-      v2 <- s2^2 / n2
-      f_val <- (v1 + v2)^2 / (v1^2 / (n1 + 1) + v2^2 / (n2 + 1)) - 2
-      df <- if (round_welch_df) max(1, round(f_val)) else f_val
-      se <- sqrt(v1 + v2)
-      crit <- qt(1 - alpha / 2, df)
-      method <- paste0("Welch UMA t(f = ", sprintf("%.4f", df), ")")
-    }
+    tm <- .pipsa_two_means_se(n1, n2, s1^2, s2^2, sigma1, sigma2, alpha, equal_var, round_welch_df)
+    se <- tm$se
+    df <- tm$df
+    f_ratio <- tm$f_ratio
+    equal_var <- tm$equal_var
+    method <- switch(tm$case,
+      known = "Normal (known sigmas)",
+      large = "Normal (unknown sigmas, n1 + n2 > 30)",
+      pooled = paste0("Pooled t(", df, "), sp = ", sprintf("%.4f", tm$sp)),
+      welch = paste0("Welch UMA t(f = ", sprintf("%.4f", df), ")")
+    )
   }
 
+  crit <- if (is.na(df)) qnorm(1 - alpha / 2) else qt(1 - alpha / 2, df)
   margin <- crit * se
   ci <- c(lower = diff_m - margin, upper = diff_m + margin)
 
@@ -759,17 +833,14 @@ pipsa_ci_ratio_variances <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
                                      n1 = NULL, n2 = NULL,
                                      s_biased = FALSE, conf = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (!is.null(x1)) {
-    if (anyNA(x1) || !all(is.finite(x1))) stop("x1 must be finite numeric with no NA")
+    x1 <- .pipsa_raw(x1, name = "x1")
     s1_sq <- var(x1)
     n1 <- length(x1)
   }
   if (!is.null(x2)) {
-    if (anyNA(x2) || !all(is.finite(x2))) stop("x2 must be finite numeric with no NA")
+    x2 <- .pipsa_raw(x2, name = "x2")
     s2_sq <- var(x2)
     n2 <- length(x2)
   }
@@ -824,10 +895,7 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
                                       p1 = NULL, p2 = NULL,
                                       succ1 = NULL, succ2 = NULL, conf = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   if (missing(n1) || missing(n2) || n1 < 1 || n2 < 1) stop("n1 and n2 must be >= 1")
   if (is.null(p1) && is.null(succ1)) stop("Provide p1 or succ1")
   if (is.null(p2) && is.null(succ2)) stop("Provide p2 or succ2")
@@ -968,12 +1036,11 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   op <- options(digits = 15) # show exact values in full; restored on exit
   on.exit(options(op), add = TRUE)
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
-  tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   type <- match.arg(type, c(
     "mean", "variance", "proportion", "poisson",
     "diff_means", "ratio_var", "diff_prop"
   ))
-  if (!is.null(conf)) alpha <- 1 - conf
+  alpha <- .pipsa_alpha(alpha, conf)
   if (!is.null(alternative)) alt <- alternative
   alt <- switch(alt,
     "!=" = "two.sided",
@@ -1021,23 +1088,10 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
     paired_tag <- " [paired d = x1 - x2]"
   }
 
-  # Expand frequency tables (ni)
-  if (!is.null(ni1)) {
-    if (is.null(x1) || length(ni1) != length(x1) || any(ni1 < 0) || any(ni1 != round(ni1))) {
-      stop("ni1 must be non-negative integers matching x1")
-    }
-    x1 <- rep(x1, ni1)
-  }
-  if (!is.null(ni2)) {
-    if (is.null(x2) || length(ni2) != length(x2) || any(ni2 < 0) || any(ni2 != round(ni2))) {
-      stop("ni2 must be non-negative integers matching x2")
-    }
-    x2 <- rep(x2, ni2)
-  }
-
-  # Raw data -> summary stats
+  # Raw data (or frequency tables) -> summary stats
+  x1 <- .pipsa_raw(x1, ni1, "x1")
+  x2 <- .pipsa_raw(x2, ni2, "x2")
   if (!is.null(x1)) {
-    if (anyNA(x1) || !all(is.finite(x1))) stop("x1 must be finite numeric with no NA")
     n1 <- length(x1)
     if (type %in% c("proportion", "diff_prop")) {
       if (!all(x1 %in% c(0, 1))) stop("Raw x1 for proportion test must contain only 0 and 1")
@@ -1050,7 +1104,6 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
     }
   }
   if (!is.null(x2)) {
-    if (anyNA(x2) || !all(is.finite(x2))) stop("x2 must be finite numeric with no NA")
     n2 <- length(x2)
     if (type == "diff_prop") {
       if (!all(x2 %in% c(0, 1))) stop("Raw x2 for proportion test must contain only 0 and 1")
@@ -1086,9 +1139,6 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   }
 
   # Global & per-type parameter guards
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1); alpha = 1 - conf")
-  }
   if (is.null(null_value)) {
     null_value <- switch(type,
       ratio_var = 1,
@@ -1137,33 +1187,39 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   }
 
   # ===================== [2. CORE MATH - EDIT HERE] =============================
+  # Critical value(s), p-value and rejection region for a statistic whose
+  # distribution has quantile function qf_fn and cdf pf_fn
   decide <- function(stat, qf_fn, pf_fn, symmetric = TRUE) {
     if (alt == "two.sided" && symmetric) {
       c_val <- qf_fn(1 - alpha / 2)
       pval <- 2 * (1 - pf_fn(abs(stat)))
       rej <- abs(stat) >= c_val
-      reg <- paste0("|stat| >= ", sprintf("%.4f", tr(c_val)))
+      reg <- paste0("|stat| >= ", sprintf("%.4f", .pipsa_tr(c_val)))
     } else if (alt == "two.sided" && !symmetric) {
       c_lo <- qf_fn(alpha / 2)
       c_hi <- qf_fn(1 - alpha / 2)
       pval <- min(1, 2 * min(pf_fn(stat), 1 - pf_fn(stat)))
       rej <- stat <= c_lo || stat >= c_hi
-      reg <- paste0("stat <= ", sprintf("%.4f", tr(c_lo)), " or stat >= ", sprintf("%.4f", tr(c_hi)))
+      reg <- paste0(
+        "stat <= ", sprintf("%.4f", .pipsa_tr(c_lo)),
+        " or stat >= ", sprintf("%.4f", .pipsa_tr(c_hi))
+      )
       c_val <- c(c_lo, c_hi)
     } else if (alt == "less") {
       c_val <- qf_fn(alpha)
       pval <- pf_fn(stat)
       rej <- stat <= c_val
-      reg <- paste0("stat <= ", sprintf("%.4f", tr(c_val)))
+      reg <- paste0("stat <= ", sprintf("%.4f", .pipsa_tr(c_val)))
     } else {
       c_val <- qf_fn(1 - alpha)
       pval <- 1 - pf_fn(stat)
       rej <- stat >= c_val
-      reg <- paste0("stat >= ", sprintf("%.4f", tr(c_val)))
+      reg <- paste0("stat >= ", sprintf("%.4f", .pipsa_tr(c_val)))
     }
     list(crit = c_val, pval = pval, reject = rej, region = reg)
   }
 
+  # Two-sided and one-sided CI for est +- q * se (z or t pivots)
   sym_ci <- function(est, se, qf_fn) {
     two <- c(lower = est - qf_fn(1 - alpha / 2) * se, upper = est + qf_fn(1 - alpha / 2) * se)
     one <- if (alt == "less") {
@@ -1176,6 +1232,7 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
     list(two = two, one = one)
   }
 
+  # Two-sided and one-sided CI for num / q (chi-square and F pivots)
   skew_ci <- function(num, qf_fn) {
     two <- c(lower = num / qf_fn(1 - alpha / 2), upper = num / qf_fn(alpha / 2))
     one <- if (alt == "less") {
@@ -1190,30 +1247,21 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
 
   df <- NA_real_
   f_ratio <- NA_real_
-  fpc <- if (is.finite(N)) sqrt((N - n1) / (N - 1)) else 1
 
   if (type == "mean") {
-    if (!is.null(sigma1)) {
-      se <- (sigma1 / sqrt(n1)) * fpc
-      stat <- (mean1 - null_value) / se
-      ev <- decide(stat, qnorm, pnorm, symmetric = TRUE)
-      ci_obj <- sym_ci(mean1, se, qnorm)
-      name <- "Mean (z, known sigma)"
-    } else if (n1 > 30) {
-      se <- (s1 / sqrt(n1)) * fpc
-      stat <- (mean1 - null_value) / se
-      ev <- decide(stat, qnorm, pnorm, symmetric = TRUE)
-      ci_obj <- sym_ci(mean1, se, qnorm)
-      name <- "Mean (z, unknown sigma, n > 30)"
+    m <- .pipsa_mean_se(n1, sigma1, s1, N)
+    se <- m$se
+    df <- m$df
+    piv <- .pipsa_pivot(df)
+    stat <- (mean1 - null_value) / se
+    ev <- decide(stat, piv$q, piv$p, symmetric = TRUE)
+    ci_obj <- sym_ci(mean1, se, piv$q)
+    name <- if (!is.null(sigma1)) {
+      "Mean (z, known sigma)"
+    } else if (is.na(df)) {
+      "Mean (z, unknown sigma, n > 30)"
     } else {
-      se <- (s1 / sqrt(n1)) * fpc
-      stat <- (mean1 - null_value) / se
-      df <- n1 - 1
-      qf_t <- function(q) qt(q, df)
-      pf_t <- function(v) pt(v, df)
-      ev <- decide(stat, qf_t, pf_t, symmetric = TRUE)
-      ci_obj <- sym_ci(mean1, se, qf_t)
-      name <- paste0("Mean (t, df = ", df, ")")
+      paste0("Mean (t, df = ", df, ")")
     }
   } else if (type == "variance") {
     df <- n1 - 1
@@ -1265,49 +1313,21 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
     name <- "Poisson parameter lambda (z)"
   } else if (type == "diff_means") {
     est <- mean1 - mean2
-    d <- est - null_value
-    if (!is.null(sigma1) && !is.null(sigma2)) {
-      se <- sqrt(sigma1^2 / n1 + sigma2^2 / n2)
-      stat <- d / se
-      ev <- decide(stat, qnorm, pnorm, symmetric = TRUE)
-      ci_obj <- sym_ci(est, se, qnorm)
-      name <- "Diff of means (z, known sigmas)"
-    } else if (n1 + n2 > 30) {
-      se <- sqrt(s1_sq / n1 + s2_sq / n2)
-      stat <- d / se
-      ev <- decide(stat, qnorm, pnorm, symmetric = TRUE)
-      ci_obj <- sym_ci(est, se, qnorm)
-      name <- "Diff of means (z, n1 + n2 > 30)"
-    } else {
-      f_ratio <- s1_sq / s2_sq
-      if (is.null(equal_var)) {
-        equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-          f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
-      }
-      if (equal_var) {
-        sp <- sqrt(((n1 - 1) * s1_sq + (n2 - 1) * s2_sq) / (n1 + n2 - 2))
-        se <- sp * sqrt(1 / n1 + 1 / n2)
-        df <- n1 + n2 - 2
-        stat <- d / se
-        qf_t <- function(q) qt(q, df)
-        pf_t <- function(v) pt(v, df)
-        ev <- decide(stat, qf_t, pf_t, symmetric = TRUE)
-        ci_obj <- sym_ci(est, se, qf_t)
-        name <- paste0("Diff of means (pooled t, df = ", df, ", sp = ", sprintf("%.4f", tr(sp)), ")")
-      } else {
-        v1 <- s1_sq / n1
-        v2 <- s2_sq / n2
-        f_val <- (v1 + v2)^2 / (v1^2 / (n1 + 1) + v2^2 / (n2 + 1)) - 2
-        df <- if (round_welch_df) max(1, round(f_val)) else f_val
-        se <- sqrt(v1 + v2)
-        stat <- d / se
-        qf_t <- function(q) qt(q, df)
-        pf_t <- function(v) pt(v, df)
-        ev <- decide(stat, qf_t, pf_t, symmetric = TRUE)
-        ci_obj <- sym_ci(est, se, qf_t)
-        name <- paste0("Diff of means (Welch UMA t, f = ", sprintf("%.4f", tr(df)), ")")
-      }
-    }
+    tm <- .pipsa_two_means_se(n1, n2, s1_sq, s2_sq, sigma1, sigma2, alpha, equal_var, round_welch_df)
+    se <- tm$se
+    df <- tm$df
+    f_ratio <- tm$f_ratio
+    equal_var <- tm$equal_var
+    piv <- .pipsa_pivot(df)
+    stat <- (est - null_value) / se
+    ev <- decide(stat, piv$q, piv$p, symmetric = TRUE)
+    ci_obj <- sym_ci(est, se, piv$q)
+    name <- switch(tm$case,
+      known = "Diff of means (z, known sigmas)",
+      large = "Diff of means (z, n1 + n2 > 30)",
+      pooled = paste0("Diff of means (pooled t, df = ", df, ", sp = ", sprintf("%.4f", .pipsa_tr(tm$sp)), ")"),
+      welch = paste0("Diff of means (Welch UMA t, f = ", sprintf("%.4f", .pipsa_tr(df)), ")")
+    )
   } else if (type == "ratio_var") {
     f_ratio <- s1_sq / s2_sq
     stat <- f_ratio / null_value
@@ -1335,14 +1355,14 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   cat("Test:", name, "| alpha =", alpha, "| alt =", alt, "| H0 value =", null_value, "\n")
   cat("Exact  : stat =", stat, "| p-value (min alpha) =", ev$pval, "\n")
   cat(
-    "Moodle : stat =", sprintf("%.4f", tr(stat)),
-    "| crit =", paste(sprintf("%.4f", tr(ev$crit)), collapse = ", "),
-    "| p =", sprintf("%.4f", tr(ev$pval)), "\n"
+    "Moodle : stat =", sprintf("%.4f", .pipsa_tr(stat)),
+    "| crit =", paste(sprintf("%.4f", .pipsa_tr(ev$crit)), collapse = ", "),
+    "| p =", sprintf("%.4f", .pipsa_tr(ev$pval)), "\n"
   )
   cat("Region :", ev$region, "| Decision:", decision, "\n")
   cat("CI (", 100 * (1 - alpha), "%): [",
-    sprintf("%.4f", tr(ci_obj$two[1])), ", ",
-    sprintf("%.4f", tr(ci_obj$two[2])), "] (Moodle trunc4)\n",
+    sprintf("%.4f", .pipsa_tr(ci_obj$two[1])), ", ",
+    sprintf("%.4f", .pipsa_tr(ci_obj$two[2])), "] (Moodle trunc4)\n",
     sep = ""
   )
 
@@ -1380,11 +1400,7 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
   op <- options(digits = 15) # show exact values in full; restored on exit
   on.exit(options(op), add = TRUE)
   # ---- [1. GUARDS & INPUTS] ----
-  tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   o <- as.matrix(tab)
   if (!is.numeric(o) || anyNA(o) || any(o < 0)) stop("tab must contain non-negative finite numbers")
   if (min(dim(o)) < 2) stop("tab must have at least 2 rows and 2 columns")
@@ -1403,12 +1419,7 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
   # ---- [3. OUTPUT & MOODLE PRINT] ----
   if (any(e < 5)) warning("Some expected frequencies e_ij < 5")
   cat("Chi-square Independence/Homogeneity (df =", df, ", alpha =", alpha, ")\n")
-  cat("Exact  : chi2 =", stat, "| crit =", crit, "| p-value =", pval, "\n")
-  cat(
-    "Moodle : chi2 =", sprintf("%.4f", tr(stat)),
-    "| crit =", sprintf("%.4f", tr(crit)),
-    "| p =", sprintf("%.4f", tr(pval)), "\n"
-  )
+  .pipsa_print_chisq(stat, crit, pval)
   cat("Decision:", if (rej) {
     "REJECT H0 (dependent / not homogeneous)"
   } else {
@@ -1481,12 +1492,8 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   op <- options(digits = 15) # show exact values in full; restored on exit
   on.exit(options(op), add = TRUE)
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
-  tr <- function(v) sign(v) * trunc(abs(v) * 1e4 + 1e-8) / 1e4 + 0
   merge_rule <- match.arg(merge_rule)
-  if (!is.null(conf)) alpha <- 1 - conf
-  if (!is.numeric(alpha) || length(alpha) != 1 || alpha <= 0 || alpha >= 1) {
-    stop("alpha must be a scalar in (0, 1)")
-  }
+  alpha <- .pipsa_alpha(alpha, conf)
   o <- as.numeric(observed)
   if (length(o) < 2 || anyNA(o) || any(o < 0) || sum(o) <= 0) {
     stop("observed must have at least 2 non-negative finite frequencies")
@@ -1534,7 +1541,7 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   }
 
   # ===================== [2. CORE MATH - EDIT HERE] =============================
-  # Step A: Expected frequencies e_i
+  # Step A: Expected frequencies e_i (m_est = parameters estimated from the data)
   if (!is.null(expected)) {
     e <- expected
     m_est <- m_user
@@ -1549,28 +1556,26 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
       p <- rep(1 / k, k)
     }
     e <- n * p
-  } else if (dist == "poisson") {
-    est_lambda <- is.null(params) || is.na(params["lambda"])
-    lam <- if (est_lambda) sum(values * o) / n else params[["lambda"]]
-    if (est_lambda) m_est <- m_est + 1
-    if (lam <= 0) stop("lambda must be > 0")
-    p <- dpois(values, lam)
-    p[1] <- ppois(values[1], lam)
-    p[k] <- 1 - ppois(values[k] - 1, lam)
-    if (values[1] > 0) message("Note: first class absorbs lower tail P(X <= ", values[1], ")")
-    labels <- as.character(values)
-    if (values[1] > 0) labels[1] <- paste0("<=", values[1])
-    labels[k] <- paste0(">=", values[k])
-    e <- n * p
-  } else if (dist == "binomial") {
-    sz <- if (!is.null(binomial_size)) binomial_size else max(values)
-    est_p <- is.null(params) || is.na(params["p"])
-    bp <- if (est_p) sum(values * o) / (n * sz) else params[["p"]]
-    if (est_p) m_est <- m_est + 1
-    if (bp <= 0 || bp >= 1) stop("estimated/given p must be in (0, 1)")
-    p <- dbinom(values, sz, bp)
-    p[1] <- pbinom(values[1], sz, bp)
-    p[k] <- 1 - pbinom(values[k] - 1, sz, bp)
+  } else if (dist %in% c("poisson", "binomial")) {
+    if (dist == "poisson") {
+      est <- is.null(params) || is.na(params["lambda"])
+      lam <- if (est) sum(values * o) / n else params[["lambda"]]
+      if (lam <= 0) stop("lambda must be > 0")
+      pmf <- function(v) dpois(v, lam)
+      cdf <- function(v) ppois(v, lam)
+    } else {
+      sz <- if (!is.null(binomial_size)) binomial_size else max(values)
+      est <- is.null(params) || is.na(params["p"])
+      bp <- if (est) sum(values * o) / (n * sz) else params[["p"]]
+      if (bp <= 0 || bp >= 1) stop("estimated/given p must be in (0, 1)")
+      pmf <- function(v) dbinom(v, sz, bp)
+      cdf <- function(v) pbinom(v, sz, bp)
+    }
+    if (est) m_est <- m_est + 1
+    # The first and last classes absorb the tails P(X <= x_1) and P(X >= x_k)
+    p <- pmf(values)
+    p[1] <- cdf(values[1])
+    p[k] <- 1 - cdf(values[k] - 1)
     if (values[1] > 0) message("Note: first class absorbs lower tail P(X <= ", values[1], ")")
     labels <- as.character(values)
     if (values[1] > 0) labels[1] <- paste0("<=", values[1])
@@ -1591,34 +1596,26 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   }
 
   # Step B: Merge adjacent classes until all e_i >= 5
-  merge_small <- function(o_vec, e_vec, lab_vec) {
-    while (any(e_vec < 5 - 1e-9) && length(e_vec) > 1) {
-      i <- which(e_vec < 5 - 1e-9)[1]
-      j <- if (i == 1) {
-        2
-      } else if (i == length(e_vec)) {
-        i - 1
-      } else if (merge_rule == "smaller") {
-        if (e_vec[i - 1] <= e_vec[i + 1]) i - 1 else i + 1
-      } else {
-        i + 1
-      }
-      lo <- min(i, j)
-      hi <- max(i, j)
-      o_vec[lo] <- o_vec[lo] + o_vec[hi]
-      e_vec[lo] <- e_vec[lo] + e_vec[hi]
-      lab_vec[lo] <- paste(lab_vec[lo], lab_vec[hi], sep = "+")
-      o_vec <- o_vec[-hi]
-      e_vec <- e_vec[-hi]
-      lab_vec <- lab_vec[-hi]
+  while (any(e < 5 - 1e-9) && length(e) > 1) {
+    i <- which(e < 5 - 1e-9)[1]
+    j <- if (i == 1) {
+      2
+    } else if (i == length(e)) {
+      i - 1
+    } else if (merge_rule == "smaller") {
+      if (e[i - 1] <= e[i + 1]) i - 1 else i + 1
+    } else {
+      i + 1
     }
-    list(o = o_vec, e = e_vec, labels = lab_vec)
+    lo <- min(i, j)
+    hi <- max(i, j)
+    o[lo] <- o[lo] + o[hi]
+    e[lo] <- e[lo] + e[hi]
+    labels[lo] <- paste(labels[lo], labels[hi], sep = "+")
+    o <- o[-hi]
+    e <- e[-hi]
+    labels <- labels[-hi]
   }
-
-  merged <- merge_small(o, e, labels)
-  o <- merged$o
-  e <- merged$e
-  labels <- merged$labels
 
   # Step C: Chi-square statistic, df = k - m - 1, critical value & p-value
   df <- length(o) - m_est - 1
@@ -1633,13 +1630,8 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   colnames(tbl) <- labels
 
   cat("Chi-square GoF (k =", length(o), ", m =", m_est, ", df =", df, ", alpha =", alpha, ")\n")
-  print(tr(tbl))
-  cat("Exact  : chi2 =", stat, "| crit =", crit, "| p-value =", pval, "\n")
-  cat(
-    "Moodle : chi2 =", sprintf("%.4f", tr(stat)),
-    "| crit =", sprintf("%.4f", tr(crit)),
-    "| p =", sprintf("%.4f", tr(pval)), "\n"
-  )
+  print(.pipsa_tr(tbl))
+  .pipsa_print_chisq(stat, crit, pval)
   cat("Decision:", if (rej) {
     "REJECT H0 (does NOT follow distribution)"
   } else {
