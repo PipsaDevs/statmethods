@@ -1,3 +1,96 @@
+### CHAPTER 5 HELPERS (used by the functions below; paste them too)
+
+#' Theoretical mean and variance of a discrete model
+#'
+#' Closed formulas: uniform on a..b -> (a + b) / 2 and (k^2 - 1) / 12;
+#' uniform on a set of values -> plain mean and variance of the values;
+#' Bernoulli -> p and p(1 - p); binomial -> np and np(1 - p); geometric
+#' (trials until the first success) -> 1 / p and (1 - p) / p^2; Poisson ->
+#' lambda and lambda.
+#'
+#' @param type One of "uniform", "bernoulli", "binomial", "geometric" or
+#'   "poisson".
+#' @param a Lower end of a uniform range, or the uniform support when `b` is
+#'   `NULL`.
+#' @param b Upper end of a uniform range, or `NULL`.
+#' @param n Number of trials of the binomial.
+#' @param p Success probability (Bernoulli, binomial, geometric).
+#' @param lambda Mean of the Poisson.
+#' @return List($expectedval, $variance).
+#' @noRd
+.pipsa_disc_moments <- function(type, a = NULL, b = NULL, n = NULL, p = NULL,
+                                lambda = NULL) {
+  switch(type,
+    uniform = if (is.null(b)) {
+      list(expectedval = mean(a), variance = mean((a - mean(a))^2))
+    } else {
+      list(expectedval = (a + b) / 2, variance = ((b - a + 1)^2 - 1) / 12)
+    },
+    bernoulli = list(expectedval = p, variance = p * (1 - p)),
+    binomial = list(expectedval = n * p, variance = n * p * (1 - p)),
+    geometric = list(expectedval = 1 / p, variance = (1 - p) / p^2),
+    poisson = list(expectedval = lambda, variance = lambda)
+  )
+}
+
+#' Integer bounds of an interval
+#'
+#' Smallest and largest integers inside the interval from `a` to `b`, open or
+#' closed at each end. An infinite end becomes 0 (lower) or `top` (upper).
+#'
+#' @param a Lower end of the interval (may be `-Inf`).
+#' @param b Upper end of the interval (may be `Inf`).
+#' @param include_a Logical; whether `a` itself is included.
+#' @param include_b Logical; whether `b` itself is included.
+#' @param top Value used for an infinite upper end (`n` for a binomial).
+#' @return Named vector c(lo, hi); the interval has no integers when lo > hi.
+#' @noRd
+.pipsa_int_bounds <- function(a, b, include_a, include_b, top = Inf) {
+  c(
+    lo = if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1,
+    hi = if (is.infinite(b)) top else if (include_b) floor(b) else ceiling(b) - 1
+  )
+}
+
+#' Probability of an integer range from a cdf
+#'
+#' P(lo <= X <= hi) = F(hi) - F(lo - 1) for a variable on 0, 1, 2, ...
+#'
+#' @param cdf Cumulative distribution function of the integer variable.
+#' @param lo Smallest integer of the range (>= 0).
+#' @param hi Largest integer of the range (may be `Inf`).
+#' @return The probability (0 when lo > hi).
+#' @noRd
+.pipsa_range_prob <- function(cdf, lo, hi) {
+  if (lo > hi) {
+    return(0)
+  }
+  (if (is.infinite(hi)) 1 else cdf(hi)) - (if (lo > 0) cdf(lo - 1) else 0)
+}
+
+#' Normal approximation with continuity correction
+#'
+#' P(lo <= X <= hi) ~ P(lo - 0.5 <= Y <= hi + 0.5) with Y ~ N(mu, sd); an
+#' infinite end of the original interval stays infinite.
+#'
+#' @param a Original lower end (only checked for being infinite).
+#' @param b Original upper end (only checked for being infinite).
+#' @param lo Smallest integer of the range.
+#' @param hi Largest integer of the range.
+#' @param mu Mean of the approximating Normal.
+#' @param sd Standard deviation of the approximating Normal.
+#' @return The approximate probability (0 when lo > hi).
+#' @noRd
+.pipsa_cc_normal <- function(a, b, lo, hi, mu, sd) {
+  if (lo > hi) {
+    return(0)
+  }
+  cc_a <- if (is.infinite(a)) -Inf else lo - 0.5
+  cc_b <- if (is.infinite(b)) Inf else hi + 0.5
+  pnorm(cc_b, mu, sd) - pnorm(cc_a, mu, sd)
+}
+
+
 ### DISCRETE FORMULAS ONLY
 
 #' Generate probability distribution map
@@ -557,45 +650,12 @@ pipsa_discrete_distribution <- function(type, ...) {
     as.call(c(list(as.name("pmf_fn")), list(...)))
   ))[-1]
 
-  theoretical <- switch(type,
-    uniform = {
-      if (is.null(prm$b)) {
-        list(
-          expectedval = mean(prm$a),
-          variance = mean((prm$a - mean(prm$a))^2)
-        )
-      } else {
-        k <- prm$b - prm$a + 1
-        list(
-          expectedval = (prm$a + prm$b) / 2,
-          variance = (k^2 - 1) / 12
-        )
-      }
-    },
-    bernoulli = list(
-      expectedval = prm$p,
-      variance = prm$p * (1 - prm$p)
-    ),
-    binomial = list(
-      expectedval = prm$n * prm$p,
-      variance = prm$n * prm$p * (1 - prm$p)
-    ),
-    geometric = list(
-      expectedval = 1 / prm$p,
-      variance = (1 - prm$p) / prm$p^2
-    ),
-    poisson = list(
-      expectedval = prm$lambda,
-      variance = prm$lambda
-    )
-  )
-
   list(
     type = type,
     pmf = pmf,
     cdf = pipsa_discrete_dist_fn_gen(pmf),
     metrics = pipsa_discrete_popstats(pmf),
-    theoretical = theoretical
+    theoretical = .pipsa_disc_moments(type, prm$a, prm$b, prm$n, prm$p, prm$lambda)
   )
 }
 
@@ -783,17 +843,8 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
     stop("'upper_search' must be a single finite number greater than 'lower'")
   }
 
-  f_vec <- Vectorize(f)
-  piecewise_int <- function(upper) {
-    pts <- sort(unique(c(lower, breaks[breaks > lower & breaks < upper], upper)))
-    total <- 0
-    for (i in seq_len(length(pts) - 1)) {
-      total <- total + integrate(f_vec, pts[i], pts[i + 1], rel.tol = 1e-10)$value
-    }
-    total
-  }
-
-  obj <- function(k) piecewise_int(k) - 1
+  # k such that the integral of f from lower to k is 1
+  obj <- function(k) pipsa_cont_integrate(f, lower, k, breaks) - 1
   if (obj(upper_search) < 0) {
     stop("integral up to 'upper_search' is still < 1; increase 'upper_search'")
   }
@@ -857,6 +908,7 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
     default
   }
 
+  a <- b <- n <- p <- lambda <- NULL
   if (type == "uniform") {
     a <- pick("a")
     b <- pick("b", required = FALSE, default = NULL)
@@ -889,44 +941,30 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
     k <- length(xs)
     d_fn <- function(x) ifelse(x %in% xs, 1 / k, 0)
     p_fn <- function(q) sapply(q, function(v) mean(xs <= v))
-    mu <- mean(xs)
-    vr <- mean((xs - mu)^2)
     pmf <- if (k <= max_table_size) data.frame(x = xs, p = rep(1 / k, k)) else NULL
   } else if (type == "bernoulli") {
     d_fn <- function(x) ifelse(x == 1, p, ifelse(x == 0, 1 - p, 0))
     p_fn <- function(q) ifelse(q < 0, 0, ifelse(q < 1, 1 - p, 1))
-    mu <- p
-    vr <- p * (1 - p)
     pmf <- data.frame(x = 0:1, p = c(1 - p, p))
   } else if (type == "binomial") {
     d_fn <- function(x) dbinom(x, n, p)
     p_fn <- function(q) pbinom(q, n, p)
-    mu <- n * p
-    vr <- n * p * (1 - p)
     pmf <- if (n + 1 <= max_table_size) data.frame(x = 0:n, p = dbinom(0:n, n, p)) else NULL
   } else if (type == "geometric") {
     if (is.null(max_k)) max_k <- if (p == 1) 1 else floor(log(1e-14) / log1p(-p)) + 1
     d_fn <- function(x) ifelse(x >= 1 & x == round(x), dgeom(x - 1, p), 0)
     p_fn <- function(q) ifelse(q < 1, 0, pgeom(floor(q) - 1, p))
-    mu <- 1 / p
-    vr <- (1 - p) / p^2
     pmf <- if (max_k <= max_table_size) data.frame(x = 1:max_k, p = dgeom(0:(max_k - 1), p)) else NULL
   } else {
     if (is.null(max_k)) max_k <- qpois(1e-14, lambda, lower.tail = FALSE) + 1
     d_fn <- function(x) dpois(x, lambda)
     p_fn <- function(q) ppois(q, lambda)
-    mu <- lambda
-    vr <- lambda
     pmf <- if (max_k + 1 <= max_table_size) data.frame(x = 0:max_k, p = dpois(0:max_k, lambda)) else NULL
   }
+  th <- .pipsa_disc_moments(type, a, b, n, p, lambda)
 
   prob_int <- function(a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE, eps = 1e-9) {
-    if (a > b || (a == b && (!include_a || !include_b))) {
-      return(0)
-    }
-    up <- if (is.infinite(b) && b > 0) 1 else if (include_b) p_fn(b) else p_fn(b - eps)
-    lo <- if (is.infinite(a) && a < 0) 0 else if (include_a) p_fn(a - eps) else p_fn(a)
-    max(0, up - lo)
+    pipsa_discrete_interval_prob(p_fn, a, b, include_a, include_b, eps)
   }
 
   # ===================== [3. OUTPUT] ============================================
@@ -935,7 +973,7 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
 
   list(
     type = type, d = d_fn, cdf = p_fn, prob_interval = prob_int,
-    theoretical = list(expectedval = mu, variance = vr, std_dev = sqrt(vr)),
+    theoretical = c(th, std_dev = sqrt(th$variance)),
     pmf = pmf, metrics = metrics
   )
 }
@@ -1438,49 +1476,24 @@ pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_
 
   # ---- [2. CORE MATH - EDIT HERE] ----
   q <- 1 - p
-  lo_int <- if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1
-  hi_int <- if (is.infinite(b)) n else if (include_b) floor(b) else ceiling(b) - 1
+  r <- .pipsa_int_bounds(a, b, include_a, include_b, top = n)
+  lo <- r[["lo"]]
+  hi <- r[["hi"]]
 
   # Exact Binomial
-  if (lo_int > hi_int) {
-    exact <- 0
-  } else {
-    cdf_hi <- pbinom(hi_int, n, p)
-    cdf_lo <- if (lo_int > 0) pbinom(lo_int - 1, n, p) else 0
-    exact <- cdf_hi - cdf_lo
-  }
+  exact <- .pipsa_range_prob(function(v) pbinom(v, n, p), lo, hi)
 
   # Normal with continuity correction (+- 0.5)
-  if (lo_int > hi_int) {
-    norm_cc <- 0
-  } else {
-    cc_a <- if (is.infinite(a)) -Inf else lo_int - 0.5
-    cc_b <- if (is.infinite(b)) Inf else hi_int + 0.5
-    mu <- n * p
-    sd_n <- sqrt(n * p * q)
-    norm_cc <- if (sd_n > 0) pnorm(cc_b, mu, sd_n) - pnorm(cc_a, mu, sd_n) else exact
-  }
+  sd_n <- sqrt(n * p * q)
+  norm_cc <- if (sd_n > 0) .pipsa_cc_normal(a, b, lo, hi, n * p, sd_n) else exact
 
-  # Poisson approximation (n > 30 and np < 5 or nq < 5)
+  # Poisson approximation (n > 30 and np < 5, or nq < 5 counting failures)
   pois_val <- NA_real_
   if (n > 30 && n * p < 5) {
-    if (lo_int > hi_int) {
-      pois_val <- 0
-    } else {
-      p_hi <- ppois(hi_int, n * p)
-      p_lo <- if (lo_int > 0) ppois(lo_int - 1, n * p) else 0
-      pois_val <- p_hi - p_lo
-    }
+    pois_val <- .pipsa_range_prob(function(v) ppois(v, n * p), lo, hi)
   } else if (n > 30 && n * q < 5) {
-    if (lo_int > hi_int) {
-      pois_val <- 0
-    } else {
-      y_lo <- n - hi_int
-      y_hi <- n - lo_int
-      p_hi <- ppois(y_hi, n * q)
-      p_lo <- if (y_lo > 0) ppois(y_lo - 1, n * q) else 0
-      pois_val <- p_hi - p_lo
-    }
+    # Y = n - X failures ~ Poisson(nq): lo <= X <= hi <=> n - hi <= Y <= n - lo
+    pois_val <- .pipsa_range_prob(function(v) ppois(v, n * q), n - hi, n - lo)
   }
 
   # ---- [3. OUTPUT] ----
@@ -1526,20 +1539,9 @@ pipsa_approx_poisson <- function(lambda, a = 0, b = Inf, include_a = TRUE, inclu
   if (lambda <= 0) stop("lambda must be > 0")
 
   # ---- [2. CORE MATH - EDIT HERE] ----
-  lo_int <- if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1
-  hi_int <- if (is.infinite(b)) Inf else if (include_b) floor(b) else ceiling(b) - 1
-
-  if (lo_int > hi_int) {
-    exact <- 0
-    norm_cc <- 0
-  } else {
-    cdf_hi <- if (is.infinite(hi_int)) 1 else ppois(hi_int, lambda)
-    cdf_lo <- if (lo_int > 0) ppois(lo_int - 1, lambda) else 0
-    exact <- cdf_hi - cdf_lo
-    cc_a <- if (is.infinite(a)) -Inf else lo_int - 0.5
-    cc_b <- if (is.infinite(b)) Inf else hi_int + 0.5
-    norm_cc <- pnorm(cc_b, lambda, sqrt(lambda)) - pnorm(cc_a, lambda, sqrt(lambda))
-  }
+  r <- .pipsa_int_bounds(a, b, include_a, include_b)
+  exact <- .pipsa_range_prob(function(v) ppois(v, lambda), r[["lo"]], r[["hi"]])
+  norm_cc <- .pipsa_cc_normal(a, b, r[["lo"]], r[["hi"]], lambda, sqrt(lambda))
 
   # ---- [3. OUTPUT] ----
   valid <- lambda > 10
