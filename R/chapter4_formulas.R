@@ -20,20 +20,24 @@ pipsa_combination <- function(x, y) {
   choose(x, y)
 }
 
-#' Conditional Probability
+#' Total probability
 #'
-#' Computes the conditional probability between two arrays of numbers.
+#' Computes the total probability P(B) from the priors P(A_i) of a partition
+#' and the conditional probabilities P(B | A_i). Despite its name, it does not
+#' compute a conditional probability (use \code{\link{pipsa_bayes}} for P(A_i | B)).
 #'
 #' @section Theory & Exam Note:
 #' Computes the Theorem of Total Probability, P(B) = sum(P(A_i) * P(B | A_i)),
 #' which is a weighted average over a complete system of events (partition) and
-#' acts as the denominator of Bayes' Theorem: P(A_i | B) = P(A_i)P(B | A_i) / P(B).
+#' acts as the denominator of Bayes' Theorem: P(A_i | B) = P(A_i)P(B | A_i) /
+#' P(B).
 #' Do not confuse independent events (P(A n B) = P(A)P(B)) with incompatible
 #' events (P(A n B) = 0).
 #'
 #' @param x An array of prior probabilities P(A_i).
 #' @param y An array of conditional probabilities P(B | A_i).
-#' @return The total probability in decimal format.
+#' @return The total probability P(B), as a number between 0 and 1. It is also
+#'   printed followed by "%", but the value is NOT a percentage.
 #' @examples
 #' pipsa_conditional_probability(c(0.1, 0.2, 0.3), c(0.01, 0.02, 0.03))
 #' @export
@@ -60,7 +64,7 @@ pipsa_conditional_probability <- function(x, y) {
 #' @section Theory & Exam Note:
 #' Uses prod((n - k + 1):n) instead of exp(lfactorial(...)) for exact integers.
 #'
-#' @param n Non-negative integer.
+#' @param n Total number of items, a non-negative integer.
 #' @param k Integer 0 <= k <= n; default n for n!.
 #' @return Exact integer count.
 #' @examples
@@ -88,9 +92,9 @@ pipsa_perm <- function(n, k = n) {
 #' @section Theory & Exam Note:
 #' P(X = k) = C(K, k) * C(N - K, n - k) / C(N, n).
 #'
-#' @param N Population size.
-#' @param K Total successes in pop.
-#' @param n Sample draws.
+#' @param N Population size (total number of items in the urn).
+#' @param K Number of successes in the population.
+#' @param n Number of draws without replacement.
 #' @param k Observed successes, scalar or vector.
 #' @return Probability P(X = k).
 #' @examples
@@ -111,10 +115,11 @@ pipsa_hypergeom <- function(N, K, n, k) {
 #' @section Theory & Exam Note:
 #' P(A U B) = P(A) + P(B) - P(A n B); independent iff P(A n B) = P(A) * P(B).
 #'
-#' @param pA Parameter `pA` (see Details).
-#' @param pB Parameter `pB` (see Details).
-#' @param pAB Probabilities in [0, 1].
-#' @return List($p_union, $pA_given_B, $pB_given_A, $p_only_A, $p_only_B, $p_neither, $independent).
+#' @param pA Probability of event A, P(A), in \[0, 1\].
+#' @param pB Probability of event B, P(B), in \[0, 1\].
+#' @param pAB Probability of the intersection, P(A and B), in \[0, 1\].
+#' @return List($p_union, $pA_given_B, $pB_given_A, $p_only_A, $p_only_B,
+#'   $p_neither, $independent).
 #' @examples
 #' pipsa_events(pA = 6 / 8, pB = 4 / 8, pAB = 3 / 8)
 #' @export
@@ -146,10 +151,14 @@ pipsa_events <- function(pA, pB, pAB) {
 #' P(A_i | B) = P(A_i) * P(B | A_i) / P(B).
 #' Also computes P(A_i | not B) using 1 - P(B | A_i) and finds the winner.
 #'
-#' @param priors P(A_i).
-#' @param conds P(B | A_i).
-#' @param names Optional labels.
-#' @return List($p_B, $p_not_B, $posterior_given_B, $posterior_given_not_B, $most_likely_given_B, $most_likely_given_not_B).
+#' @param priors Vector of prior probabilities P(A_i) of a partition (they
+#'   should add up to 1).
+#' @param conds Vector of conditional probabilities P(B | A_i), in the same
+#'   order as `priors`.
+#' @param names Optional character labels for the causes A_i, used to name the
+#'   results.
+#' @return List($p_B, $p_not_B, $posterior_given_B, $posterior_given_not_B,
+#'   $most_likely_given_B, $most_likely_given_not_B).
 #' @examples
 #' pipsa_bayes(c(1 / 6, 1 / 2, 1 / 3), c(0.18, 0.08, 0.09), c("Arg", "Bel", "Chi"))
 #' @export
@@ -187,10 +196,12 @@ pipsa_bayes <- function(priors, conds, names = NULL) {
 #' @section Theory & Exam Note:
 #' P(D | A_k) = ( P(D) - sum_{j != k} P(A_j) * P(D | A_j) ) / P(A_k).
 #'
-#' @param known_priors Parameter `known_priors` (see Details).
-#' @param known_conds Parameter `known_conds` (see Details).
-#' @param missing_prior > 0.
-#' @param total_p Parameter `total_p` (see Details).
+#' @param known_priors Vector of the known prior probabilities P(A_i).
+#' @param known_conds Vector of the known conditional probabilities P(D | A_i),
+#'   in the same order as `known_priors`.
+#' @param missing_prior Prior probability P(A_k) of the cause whose conditional
+#'   probability is unknown, > 0.
+#' @param total_p Total probability P(D) given in the exercise.
 #' @return Numeric scalar P(D | A_k).
 #' @examples
 #' pipsa_solve_missing_cond(c(1 / 6, 1 / 2), c(0.18, 2 / 25), 1 / 3, 0.10) # 0.09
@@ -213,10 +224,11 @@ pipsa_solve_missing_cond <- function(known_priors, known_conds, missing_prior, t
 #'
 #' Clinical/diagnostic tests (sensitivity = P(+|E), specificity = P(-|not E)).
 #'
-#' @param prevalence P(E).
-#' @param sensitivity P(+|E).
-#' @param specificity P(-|not E).
-#' @return List($p_pos, $p_neg, $ppv_E_given_pos, $npv_notE_given_neg, $false_pos_rate, $false_neg_rate).
+#' @param prevalence Prevalence of the disease, P(E).
+#' @param sensitivity Sensitivity of the test, P(+ | E).
+#' @param specificity Specificity of the test, P(- | not E).
+#' @return List($p_pos, $p_neg, $ppv_E_given_pos, $npv_notE_given_neg,
+#'   $false_pos_rate, $false_neg_rate).
 #' @examples
 #' pipsa_diagnostic_test(prevalence = 0.10, sensitivity = 0.95, specificity = 0.90)
 #' @export

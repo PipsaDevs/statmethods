@@ -2,6 +2,9 @@
 
 #' Generate probability distribution map
 #'
+#' Builds the probability table of a discrete random variable from its values
+#' and their probabilities, sorted by value.
+#'
 #' @section Theory & Exam Note:
 #' Builds the probability mass function f(x_i) = P(X = x_i) of a discrete
 #' random variable; probabilities must be non-negative and sum to 1.
@@ -10,7 +13,11 @@
 #' @param p The corresponding probabilities to x_i
 #' @param cumulative Logical; if `TRUE`, also add the column `F = cumsum(p)`
 #'   with the distribution function at each x_i (default `FALSE`).
-#' @return A data frame containing the variables
+#' @return A data frame with columns `x` and `p` sorted by x (and `F` if
+#'   `cumulative = TRUE`).
+#' @examples
+#' pipsa_gen_prob_dist(c(2, 0, 1), c(0.25, 0.25, 0.5))
+#' pipsa_gen_prob_dist(0:2, c(1, 2, 1) / 4, cumulative = TRUE)
 #' @export
 pipsa_gen_prob_dist <- function(x, p, cumulative = FALSE) {
   if (length(x) != length(p) || length(x) == 0) {
@@ -38,7 +45,8 @@ pipsa_gen_prob_dist <- function(x, p, cumulative = FALSE) {
 #'
 #' @section Theory & Exam Note:
 #' F(x) = P(X <= x) is a non-decreasing step function with F(-Inf) = 0 and
-#' F(+Inf) = 1. In discrete variables endpoints matter: P(a < X <= b) = F(b) - F(a),
+#' F(+Inf) = 1. In discrete variables endpoints matter: P(a < X <= b) = F(b) -
+#' F(a),
 #' whereas P(X = x_i) equals the jump height of F at x_i.
 #'
 #' @param dat The data frame containing the variables x and p (in any order
@@ -47,8 +55,8 @@ pipsa_gen_prob_dist <- function(x, p, cumulative = FALSE) {
 #' @examples
 #' x <- 0:2
 #' p <- c(1, 2, 1) / 4
-#' F <- pipsa_discrete_dist_fn_gen(pipsa_gen_prob_dist(x, p))
-#' F(1) # 0.75
+#' F_x <- pipsa_discrete_dist_fn_gen(pipsa_gen_prob_dist(x, p))
+#' F_x(1) # 0.75
 #' @export
 pipsa_discrete_dist_fn_gen <- function(dat) {
   dat <- dat[order(dat$x), ]
@@ -171,18 +179,18 @@ pipsa_discrete_interval_prob <- function(F, a = -Inf, b = Inf,
 #'
 #' @section Theory & Exam Note:
 #' Direct population analogue of Chapter 1 descriptive statistics replacing
-#' relative frequencies f_i by probabilities p_i: Var(X) = E[X^2] - (E[X])^2
+#' relative frequencies f_i by probabilities p_i: Var(X) = E\[X^2\] - (E\[X\])^2
 #' (central moment mu_2), Fisher skewness g1 = mu_3 / sigma^3, and excess
 #' kurtosis g2 = mu_4 / sigma^4 - 3 (Normal has g2 = 0).
 #'
 #' @param dat The data frame containing the variables x and p
 #' @return A single-row data frame containing the following values:
 #' \itemize{
-#'   \item \code{expectedval}: Mean AKA expected value, E[X]
+#'   \item \code{expectedval}: Mean AKA expected value, E\[X\]
 #'   \item \code{variance}: Variance, Var(X)
 #'   \item \code{std_dev}: Standard deviation
-#'   \item \code{cv}: Coefficient of variation, std_dev / |E[X]|
-#'     (\code{NA} if E[X] is zero)
+#'   \item \code{cv}: Coefficient of variation, std_dev / |E\[X\]|
+#'     (\code{NA} if E\[X\] is zero)
 #'   \item \code{median}: Median
 #'   \item \code{mode}: Value(s) of x with maximum probability. If
 #'     there are several, they are returned collapsed in a single
@@ -286,7 +294,8 @@ pipsa_discrete_popstats <- function(dat) {
 #'
 #' @section Theory & Exam Note:
 #' Models equiprobable discrete outcomes (P(X = x_i) = 1/k). For consecutive
-#' integers a:b with k = b - a + 1, E[X] = (a + b) / 2 and Var(X) = (k^2 - 1) / 12
+#' integers a:b with k = b - a + 1, E\[X\] = (a + b) / 2 and Var(X) = (k^2 - 1) /
+#' 12
 #' (base R has no native discrete uniform; dunif() is continuous).
 #'
 #' @param a Lower limit of the range (if \code{b} is given) or a vector
@@ -326,7 +335,7 @@ pipsa_pmf_uniform <- function(a, b = NULL) {
 #' with support x in {0, 1}, P(X = 0) = 1 - p and P(X = 1) = p.
 #'
 #' @section Theory & Exam Note:
-#' Single binary trial with E[X] = p and Var(X) = p * q (q = 1 - p).
+#' Single binary trial with E\[X\] = p and Var(X) = p * q (q = 1 - p).
 #' Special case of the Binomial distribution: Ber(p) = B(1, p).
 #'
 #' @param p Probability of success, between 0 and 1
@@ -350,10 +359,11 @@ pipsa_pmf_bernoulli <- function(p) {
 #' with support x in {0, 1, ..., n}.
 #'
 #' @section Theory & Exam Note:
-#' Sum of n independent Ber(p) trials: E[X] = n*p, Var(X) = n*p*q; reproductive
+#' Sum of n independent Ber(p) trials: E\[X\] = n*p, Var(X) = n*p*q; reproductive
 #' in n (B(n1, p) + B(n2, p) ~ B(n1 + n2, p)). For n > 30: approximates to
 #' Poisson P(n*p) if n*p < 5 (or P(n*q) if n*q < 5), and to Normal
-#' N(n*p, sqrt(n*p*q)) with +-0.5 continuity correction if n*p >= 5 and n*q >= 5.
+#' N(n*p, sqrt(n*p*q)) with +-0.5 continuity correction if n*p >= 5 and n*q >=
+#' 5.
 #'
 #' @param n Number of trials (positive integer)
 #' @param p Probability of success in each trial, between 0 and 1
@@ -388,10 +398,10 @@ pipsa_pmf_binomial <- function(n, p) {
 #'
 #' @section Theory & Exam Note:
 #' Position of the 1st success in independent Bernoulli trials (Pascal /
-#' geometric): E[X] = 1 / p and Var(X) = (1 - p) / p^2. Watch the R trap:
+#' geometric): E\[X\] = 1 / p and Var(X) = (1 - p) / p^2. Watch the R trap:
 #' base R's dgeom() counts failures before success, so UMA uses dgeom(x - 1, p).
 #'
-#' @param p Probability of success in each trial, in (0, 1]
+#' @param p Probability of success in each trial, in (0, 1\]
 #' @param max_k Maximum value of the support (default is \code{NULL},
 #' meaning automatic truncation)
 #' @return A data frame containing the variables x and p
@@ -434,7 +444,7 @@ pipsa_pmf_geometric <- function(p, max_k = NULL) {
 #'
 #' @section Theory & Exam Note:
 #' Law of Rare Events (limit of B(n, p) as n -> Inf, p -> 0 with lambda = n*p):
-#' E[X] = Var(X) = lambda. Reproductive property: P(l1) + P(l2) ~ P(l1 + l2).
+#' E\[X\] = Var(X) = lambda. Reproductive property: P(l1) + P(l2) ~ P(l1 + l2).
 #' Approximates to Normal N(lambda, sqrt(lambda)) with +-0.5 continuity
 #' correction when lambda > 10.
 #'
@@ -490,13 +500,14 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
 #' }
 #'
 #' @section Theory & Exam Note:
-#' Prefer \code{$theoretical} over \code{$metrics} for E[X] and Var(X) in
+#' Prefer \code{$theoretical} over \code{$metrics} for E\[X\] and Var(X) in
 #' infinite-support models (Geometric, Poisson), because tail truncation at
 #' \code{max_k} slightly underestimates numerical sums.
 #'
 #' @param type The distribution: "uniform", "bernoulli", "binomial",
 #' "geometric" or "poisson"
-#' @param ... The parameters of the distribution (see Details)
+#' @param ... The parameters of the distribution, by name or position (see
+#'   Details).
 #' @return A list containing the following values:
 #' \itemize{
 #'   \item \code{type}: The name of the distribution
@@ -522,6 +533,8 @@ pipsa_pmf_poisson <- function(lambda, max_k = NULL) {
 #'
 #' dist3 <- pipsa_discrete_distribution("geometric", p = 0.25)
 #' dist3$theoretical$expectedval # 4
+#' @seealso \code{\link{pipsa_disc_dist}} for exact distribution functions and interval
+#' probabilities.
 #' @export
 pipsa_discrete_distribution <- function(type, ...) {
   type <- match.arg(
@@ -590,22 +603,26 @@ pipsa_discrete_distribution <- function(type, ...) {
 ### Note:
 ### To define functions, just use the standard definition
 ### of functions in R:
-### f <- function(x) x^3 + 2x
+### f <- function(x) x^3 + 2 * x
 
-#' Density function
+#' Probability of an interval from the density function
 #'
-#' Given a function f, return the probability that the variable
-#' takes a value within the interval specified.
+#' Given the density function f of a continuous random variable, returns
+#' P(a <= X <= b), the integral of f from a to b.
 #'
 #' @section Theory & Exam Note:
 #' For a continuous RV, P(a <= X <= b) = integral_a^b f(x) dx = F(b) - F(a),
 #' with f(x) = F'(x) and total area integral_{-Inf}^{+Inf} f(x) dx = 1.
 #' Point probabilities are zero (P(X = a) = 0), so < and <= are equivalent.
 #'
-#' @param f A continuous function
-#' @param a Lower limit
-#' @param b Upper limit
+#' @param f Density function f(x) of the continuous random variable.
+#' @param a Lower limit of the interval.
+#' @param b Upper limit of the interval.
 #' @return The value of the integral from a to b of f
+#' @seealso \code{\link{pipsa_cont_integrate}} for piecewise densities (`breaks`).
+#' @examples
+#' f <- function(x) x / 2 # density on [0, 2]
+#' pipsa_continuous_density_fn(f, 0, 1) # 0.25
 #' @export
 pipsa_continuous_density_fn <- function(f, a, b) {
   f_vec <- Vectorize(f)
@@ -619,8 +636,8 @@ pipsa_continuous_density_fn <- function(f, a, b) {
 #'
 #' @section Theory & Exam Note:
 #' Continuous analogue of discrete moments replacing sum() by integral():
-#' E[X] = integral x*f(x) dx and Var(X) = E[X^2] - (E[X])^2.
-#' Key continuous models: U[a, b] has mean (a+b)/2 and var (b-a)^2/12;
+#' E\[X\] = integral x*f(x) dx and Var(X) = E\[X^2\] - (E\[X\])^2.
+#' Key continuous models: U\[a, b\] has mean (a+b)/2 and var (b-a)^2/12;
 #' Normal N(mu, sigma) standardizes via Z = (X - mu)/sigma ~ N(0, 1) (68/95/99
 #' rule); CLT gives Sn ~ N(n*mu, sigma*sqrt(n)) and Xbar ~ N(mu, sigma/sqrt(n)).
 #'
@@ -637,6 +654,8 @@ pipsa_continuous_density_fn <- function(f, a, b) {
 #'
 #' # Alternatively, pass limits directly:
 #' popstats2 <- pipsa_continuous_popstats(function(x) x / 2, a = 0, b = 2)
+#' @seealso \code{\link{pipsa_cont_popstats}} for the median, quartiles, mode, skewness
+#' and kurtosis.
 #' @export
 pipsa_continuous_popstats <- function(f, a = -Inf, b = Inf) {
   f_vec <- Vectorize(f)
@@ -737,7 +756,8 @@ pipsa_continuous_find_k_cdf <- function(F_expr, lower, upper_search = 100,
 #' A valid continuous PDF must be non-negative and have total area 1:
 #' integral_lower^k f(x) dx = 1.
 #'
-#' @param f Probability density function \code{f(x)} (defined on \code{[lower, k]})
+#' @param f Probability density function \code{f(x)} (defined on \code{\[lower,
+#'   k\]})
 #' @param lower Known lower limit of the support
 #' @param upper_search Upper bound of the search interval for \code{k}
 #' (default is \code{100})
@@ -796,11 +816,16 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
 #' - "poisson":   lambda, max_k
 #' Safe for huge n / tiny p (skips table when support > max_table_size).
 #' Tail cutoff is 1e-14 so $metrics has no truncation bias.
-#' Dependencies: none (optional: pipsa_disc_popstats if you want $metrics).
+#' Dependencies: none (optional: pipsa_discrete_popstats if you want $metrics).
 #'
-#' @param type Parameter `type` (see Details).
-#' @param ... Additional distribution parameters passed by name or position.
-#' @param max_table_size Parameter `max_table_size` (see Details).
+#' @param type Distribution: `"uniform"`, `"bernoulli"`, `"binomial"`,
+#'   `"geometric"` or `"poisson"`.
+#' @param ... The parameters of the distribution, by name or position: `a` (and
+#'   optionally `b`) for uniform, `p` for bernoulli and geometric, `n` and `p`
+#'   for binomial, `lambda` for poisson.
+#' @param max_table_size Largest support for which the probability table
+#'   (`$pmf`) and its statistics (`$metrics`) are built; above it they are
+#'   `NULL` (default 10000).
 #' @return List($type, $d, $cdf, $prob_interval, $theoretical, $pmf, $metrics).
 #' @examples
 #' d <- pipsa_disc_dist("binomial", n = 10, p = 0.3)
@@ -809,6 +834,8 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
 #' d$d(2)
 #' d <- pipsa_disc_dist("uniform", 1, 6)
 #' d$theoretical
+#' @seealso \code{\link{pipsa_discrete_distribution}}, which builds the table from the
+#' `pipsa_pmf_*` functions.
 #' @export
 pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
@@ -923,13 +950,16 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
 #' Pass interior cut points in breaks (and points near the mass if bounds are
 #' infinite, e.g. breaks = c(40, 60) for N(50, 3) on (-Inf, Inf)).
 #'
-#' @param f Function.
-#' @param a Lower bound or first parameter.
-#' @param b Limits.
-#' @param breaks Optional numeric cut points.
+#' @param f Function to integrate (e.g. a density f(x)).
+#' @param a Lower limit of integration.
+#' @param b Upper limit of integration.
+#' @param breaks Optional interior points where `f` changes formula; the
+#'   integral is computed piece by piece.
 #' @return Numeric value of integral from a to b.
 #' @examples
-#' pipsa_cont_integrate(f, 0, 2, breaks = 1)
+#' g <- function(x) ifelse(x < 1, x, 2 - x) # triangle on [0, 2]
+#' pipsa_cont_integrate(g, 0, 2, breaks = 1) # 1
+#' @seealso \code{\link{pipsa_continuous_density_fn}} for the simple, non-piecewise case.
 #' @export
 pipsa_cont_integrate <- function(f, a, b, breaks = NULL) {
   # ---- [CORE MATH] ----
@@ -956,13 +986,15 @@ pipsa_cont_integrate <- function(f, a, b, breaks = NULL) {
 #' @section Theory & Exam Note:
 #' Dependencies: pipsa_cont_integrate().
 #'
-#' @param pdf Density function.
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Support bounds.
-#' @param breaks Parameter `breaks` (see Details).
+#' @param pdf Density function f(x) of the continuous variable X.
+#' @param lower Lower end of the support of X (F is 0 below it).
+#' @param upper Upper end of the support of X (F is 1 above it).
+#' @param breaks Optional interior points where `pdf` changes formula.
 #' @return Function F(q).
 #' @examples
+#' f <- function(x) ifelse(x >= 0 & x <= 2, x / 2, 0) # density on [0, 2]
 #' F_x <- pipsa_cont_cdf(f, lower = 0, upper = 2)
+#' F_x(1) # 0.25
 #' @export
 pipsa_cont_cdf <- function(pdf, lower, upper, breaks = NULL) {
   # ---- [1. GUARDS] ----
@@ -994,13 +1026,15 @@ pipsa_cont_cdf <- function(pdf, lower, upper, breaks = NULL) {
 #' Uses one-sided differences near lower/upper bounds so boundary values are
 #' accurate (not halved). Pass lower/upper whenever support is bounded!
 #'
-#' @param F_cdf CDF function.
-#' @param h Step.
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Support bounds.
+#' @param F_cdf Distribution function F(x) = P(X <= x).
+#' @param h Step used for the numerical derivative (default 1e-6).
+#' @param lower Lower end of the support of X (the density is 0 below it).
+#' @param upper Upper end of the support of X (the density is 0 above it).
 #' @return Function f(x).
 #' @examples
+#' F_x <- function(x) pmin(pmax(x^2, 0), 1) # F(x) on [0, 1]
 #' f <- pipsa_cont_pdf_from_cdf(F_x, lower = 0, upper = 1)
+#' f(0.5) # 1
 #' @export
 pipsa_cont_pdf_from_cdf <- function(F_cdf, h = 1e-6, lower = -Inf, upper = Inf) {
   # ---- [1. GUARDS] ----
@@ -1029,11 +1063,12 @@ pipsa_cont_pdf_from_cdf <- function(F_cdf, h = 1e-6, lower = -Inf, upper = Inf) 
 #'
 #' Compute P(a <= X <= b) from continuous CDF F(x).
 #'
-#' @param cdf Function.
-#' @param a Lower bound or first parameter.
-#' @param b Upper bound or second parameter.
-#' @return Numeric probability in [0, 1].
+#' @param cdf Distribution function F(x) = P(X <= x).
+#' @param a Lower bound a of the interval (default `-Inf`).
+#' @param b Upper bound b of the interval (default `Inf`).
+#' @return Numeric probability in \[0, 1\].
 #' @examples
+#' F_x <- function(x) pmin(pmax(x^2 / 4, 0), 1) # F(x) of that density
 #' pipsa_cont_prob(F_x, 0.5, 1.5)
 #' pipsa_cont_prob(F_x, 1.5, Inf)
 #' @export
@@ -1055,17 +1090,21 @@ pipsa_cont_prob <- function(cdf, a = -Inf, b = Inf) {
 #' ANY continuous conditional prob P(ev_a <= X <= ev_b | cond_a <= X <= cond_b).
 #'
 #' @section Theory & Exam Note:
-#' P(E | C) = P(E n C) / P(C), where E n C = [max(ev_a, cond_a), min(ev_b, cond_b)].
+#' P(E | C) = P(E n C) / P(C), where E n C = \[max(ev_a, cond_a), min(ev_b,
+#' cond_b)\].
 #' Dependencies: none (self-contained).
 #'
-#' @param cdf Parameter `cdf` (see Details).
-#' @param ev_a Parameter `ev_a` (see Details).
-#' @param ev_b Event interval.
-#' @param cond_a Parameter `cond_a` (see Details).
-#' @param cond_b Condition interval.
+#' @param cdf Distribution function F(x) = P(X <= x).
+#' @param ev_a Lower bound of the event interval E (default `-Inf`).
+#' @param ev_b Upper bound of the event interval E (default `Inf`).
+#' @param cond_a Lower bound of the conditioning interval C (default `-Inf`).
+#' @param cond_b Upper bound of the conditioning interval C (default `Inf`).
 #' @return Numeric conditional probability.
 #' @examples
+#' F_x <- function(x) pmin(pmax(x^2 / 4, 0), 1) # F(x) of that density
 #' pipsa_cont_cond_prob(F_x, -Inf, 1, 0.5, Inf) # P(X <= 1 | X >= 0.5)
+#' Me <- 2 * sqrt(0.5) # median
+#' mu <- 4 / 3 # mean
 #' pipsa_cont_cond_prob(F_x, -Inf, Me, -Inf, mu) # P(X <= Me | X <= mu)
 #' @export
 pipsa_cont_cond_prob <- function(cdf, ev_a = -Inf, ev_b = Inf,
@@ -1096,13 +1135,15 @@ pipsa_cont_cond_prob <- function(cdf, ev_a = -Inf, ev_b = Inf,
 #'
 #' Find quantile x with F(x) = p (median p = 0.5, Q1 = 0.25, P85 = 0.85).
 #'
-#' @param cdf Function.
-#' @param p Probability or quantile order in [0, 1].
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Support bounds.
+#' @param cdf Distribution function F(x) = P(X <= x).
+#' @param p Order of the quantile, strictly between 0 and 1 (e.g. 0.5 for the
+#'   median).
+#' @param lower Lower end of the search interval (the support of X).
+#' @param upper Upper end of the search interval (the support of X).
 #' @return Numeric quantile x.
 #' @examples
-#' pipsa_cont_quantile(F_x, 0.50, 0, 2)
+#' F_x <- function(x) pmin(pmax(x^2 / 4, 0), 1) # F(x) of that density
+#' pipsa_cont_quantile(F_x, 0.50, 0, 2) # sqrt(2)
 #' @export
 pipsa_cont_quantile <- function(cdf, p, lower, upper) {
   # ---- [1. GUARDS] ----
@@ -1124,21 +1165,27 @@ pipsa_cont_quantile <- function(cdf, p, lower, upper) {
 
 #' Continuous population statistics
 #'
-#' Complete stats for a continuous PDF f(x) on [lower, upper].
+#' Complete stats for a continuous PDF f(x) on \[lower, upper\].
 #'
 #' @section Theory & Exam Note:
 #' Checks that integral(pdf) == 1 and warns if not (catches missing k or mass
 #' far from 0 on infinite bounds). Pass breaks near the mass if bounds are Inf.
-#' Dependencies: pipsa_cont_integrate(), pipsa_cont_cdf(), pipsa_cont_quantile().
+#' Dependencies: pipsa_cont_integrate(), pipsa_cont_cdf(),
+#' pipsa_cont_quantile().
 #'
-#' @param pdf Function.
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Parameter `upper` (see Details).
-#' @param breaks Optional interior cut points.
-#' @return 1-row data.frame (expectedval, variance, std_dev, median, q1, q3, iqr, mode, skewness, kurtosis).
+#' @param pdf Density function f(x) of the continuous variable X.
+#' @param lower Lower end of the support of X (finite).
+#' @param upper Upper end of the support of X (finite).
+#' @param breaks Optional interior points where `pdf` changes formula.
+#' @return 1-row data.frame (expectedval, variance, std_dev, median, q1, q3,
+#'   iqr, mode, skewness, kurtosis).
 #' @examples
+#' f <- function(x) ifelse(x >= 0 & x <= 2, x / 2, 0) # density on [0, 2]
 #' pipsa_cont_popstats(f, lower = 0, upper = 2)
+#' f_piecewise <- function(x) ifelse(x < 1, 6 / 7 * x, 6 / 7) # changes at x = 1
 #' pipsa_cont_popstats(f_piecewise, lower = 0, upper = 5 / 3, breaks = 1)
+#' @seealso \code{\link{pipsa_continuous_popstats}} for just the mean, variance and
+#' standard deviation.
 #' @export
 pipsa_cont_popstats <- function(pdf, lower, upper, breaks = NULL) {
   # ---- [1. GUARDS] ----
@@ -1203,10 +1250,10 @@ pipsa_cont_popstats <- function(pdf, lower, upper, breaks = NULL) {
 #' @section Theory & Exam Note:
 #' Dependencies: pipsa_cont_integrate().
 #'
-#' @param g Unnormalized density.
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Parameter `upper` (see Details).
-#' @param breaks Parameter `breaks` (see Details).
+#' @param g Density without its constant, g(x), so that f(x) = k * g(x).
+#' @param lower Lower end of the support of X.
+#' @param upper Upper end of the support of X.
+#' @param breaks Optional interior points where `g` changes formula.
 #' @return Numeric constant k.
 #' @examples
 #' k <- pipsa_find_k_scale(function(x) x^2, 0, 2) # 3/8 = 0.375
@@ -1228,14 +1275,16 @@ pipsa_find_k_scale <- function(g, lower, upper, breaks = NULL) {
 #' @section Theory & Exam Note:
 #' Dependencies: pipsa_cont_quantile().
 #'
-#' @param cdf Parameter `cdf` (see Details).
-#' @param a Start.
-#' @param target_prob Parameter `target_prob` (see Details).
-#' @param lower Parameter `lower` (see Details).
-#' @param upper Parameter `upper` (see Details).
+#' @param cdf Distribution function F(x) = P(X <= x).
+#' @param a Known lower end of the interval, so that P(a <= X <= c) =
+#'   `target_prob`.
+#' @param target_prob Probability the interval from `a` to c must have.
+#' @param lower Lower end of the support of X.
+#' @param upper Upper end of the support of X (where to stop searching for c).
 #' @return Numeric threshold c.
 #' @examples
-#' pipsa_find_c_for_prob(F_x, a = 0.75, target_prob = 0.5, lower = 0, upper = 3)
+#' F_x <- function(x) pmin(pmax(x^2 / 4, 0), 1) # F(x) of that density
+#' pipsa_find_c_for_prob(F_x, a = 0.75, target_prob = 0.5, lower = 0, upper = 2)
 #' @export
 pipsa_find_c_for_prob <- function(cdf, a, target_prob, lower, upper) {
   # ---- [1. GUARDS] ----
@@ -1254,10 +1303,10 @@ pipsa_find_c_for_prob <- function(cdf, a, target_prob, lower, upper) {
 #'
 #' Compute P(a <= X <= b) for X ~ N(mu, sigma).
 #'
-#' @param mu Mean.
-#' @param sigma > 0, SD.
-#' @param a Lower bound or first parameter.
-#' @param b Upper bound or second parameter.
+#' @param mu Mean of the Normal distribution.
+#' @param sigma Standard deviation of the Normal distribution, > 0.
+#' @param a Lower bound a of the interval (default `-Inf`).
+#' @param b Upper bound b of the interval (default `Inf`).
 #' @return Numeric probability.
 #' @examples
 #' pipsa_normal_prob(60, 10, a = 39, b = 80)
@@ -1273,12 +1322,12 @@ pipsa_normal_prob <- function(mu, sigma, a = -Inf, b = Inf) {
 
 #' Normal find sigma
 #'
-#' Find sigma knowing mu and symmetric interval [a, b] holding central_prob.
+#' Find sigma knowing mu and symmetric interval \[a, b\] holding central_prob.
 #'
-#' @param mu Parameter `mu` (see Details).
-#' @param a Lower bound or first parameter.
-#' @param b Symmetric around mu.
-#' @param central_prob Parameter `central_prob` (see Details).
+#' @param mu Known mean of the Normal distribution.
+#' @param a Lower end of the central interval.
+#' @param b Upper end of the central interval (symmetric around `mu`).
+#' @param central_prob Probability P(a <= X <= b) given in the exercise.
 #' @return Numeric sigma (SD).
 #' @examples
 #' pipsa_normal_find_sigma(mu = 110, a = 85, b = 135, central_prob = 0.99)
@@ -1301,10 +1350,10 @@ pipsa_normal_find_sigma <- function(mu, a, b, central_prob) {
 #' @section Theory & Exam Note:
 #' z1 = (x1 - mu)/sigma, z2 = (x2 - mu)/sigma -> sigma = (x2 - x1)/(z2 - z1).
 #'
-#' @param x1 Parameter `x1` (see Details).
-#' @param p1 Parameter `p1` (see Details).
-#' @param x2 Parameter `x2` (see Details).
-#' @param p2 With x1 != x2 and p1, p2 in (0, 1.
+#' @param x1 First known value of X.
+#' @param p1 P(X <= x1), strictly between 0 and 1.
+#' @param x2 Second known value of X (different from `x1`).
+#' @param p2 P(X <= x2), strictly between 0 and 1.
 #' @return Named vector c(mu = ..., sigma = ...).
 #' @examples
 #' pipsa_normal_find_params(x1 = 26.5667, p1 = 0.25, x2 = 41.094, p2 = 0.85)
@@ -1334,12 +1383,13 @@ pipsa_normal_find_params <- function(x1, p1, x2, p2) {
 #' Sum:  Sn   ~ N(n * mu, sigma * sqrt(n)).
 #' Mean: Xbar ~ N(mu, sigma / sqrt(n)).
 #'
-#' @param mu Parameter `mu` (see Details).
-#' @param sigma > 0.
-#' @param n >= 1.
-#' @param mode "sum" or "mean".
-#' @param a Lower bound or first parameter.
-#' @param b Upper bound or second parameter.
+#' @param mu Mean of each individual variable X_i.
+#' @param sigma Standard deviation of each individual variable X_i, > 0.
+#' @param n Number of independent variables added, >= 1.
+#' @param mode `"sum"` for the total S = X_1 + ... + X_n or `"mean"` for the
+#'   sample mean.
+#' @param a Lower bound a of the interval (default `-Inf`).
+#' @param b Upper bound b of the interval (default `Inf`).
 #' @return List($mean, $sd, $prob).
 #' @examples
 #' pipsa_clt_prob(1.2, sqrt(0.4), n = 10, mode = "sum", a = 10, b = Inf)
@@ -1364,15 +1414,19 @@ pipsa_clt_prob <- function(mu, sigma, n, mode = c("sum", "mean"), a = -Inf, b = 
 #' Compare Exact Binomial vs Poisson / Normal (+ continuity correction).
 #'
 #' @section Theory & Exam Note:
-#' n > 30 & (np < 5 or nq < 5) -> Poisson; n > 30 & np >= 5 & nq >= 5 -> Normal + CC.
+#' n > 30 & (np < 5 or nq < 5) -> Poisson; n > 30 & np >= 5 & nq >= 5 -> Normal
+#' + CC.
 #'
-#' @param n Sample size (positive integer).
-#' @param p Probability or quantile order in [0, 1].
-#' @param a Lower bound or first parameter.
-#' @param b Upper bound or second parameter.
-#' @param include_a Parameter `include_a` (see Details).
-#' @param include_b Parameter `include_b` (see Details).
-#' @return List($recommended, $approx, $exact, $normal_cc, $err_normal_cc, $poisson, $err_poisson).
+#' @param n Number of trials of the Binomial B(n, p).
+#' @param p Probability of success in each trial, in \[0, 1\].
+#' @param a Lower bound a of the interval (default 0).
+#' @param b Upper bound b of the interval (default `n`).
+#' @param include_a Logical; include the lower bound a in the interval (default
+#'   `TRUE`).
+#' @param include_b Logical; include the upper bound b in the interval (default
+#'   `TRUE`).
+#' @return List($recommended, $approx, $exact, $normal_cc, $err_normal_cc,
+#'   $poisson, $err_poisson).
 #' @examples
 #' pipsa_approx_binomial(200, 0.01, a = 5, b = Inf, include_a = FALSE)
 #' pipsa_approx_binomial(200, 0.10, a = 5, b = Inf, include_a = FALSE)
@@ -1455,12 +1509,15 @@ pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_
 #' @section Theory & Exam Note:
 #' Valid when lambda > 10. Uses continuity correction +- 0.5 on integer bounds.
 #'
-#' @param lambda > 0.
-#' @param a Lower bound or first parameter.
-#' @param b Upper bound or second parameter.
-#' @param include_a Parameter `include_a` (see Details).
-#' @param include_b Parameter `include_b` (see Details).
-#' @return List($recommended, $valid_normal, $approx, $exact, $normal_cc, $error).
+#' @param lambda Mean of the Poisson distribution, > 0.
+#' @param a Lower bound a of the interval (default 0).
+#' @param b Upper bound b of the interval (default `Inf`).
+#' @param include_a Logical; include the lower bound a in the interval (default
+#'   `TRUE`).
+#' @param include_b Logical; include the upper bound b in the interval (default
+#'   `TRUE`).
+#' @return List($recommended, $valid_normal, $approx, $exact, $normal_cc,
+#'   $error).
 #' @examples
 #' pipsa_approx_poisson(400, a = 450, b = Inf, include_a = TRUE)
 #' @export
