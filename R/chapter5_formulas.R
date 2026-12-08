@@ -1018,7 +1018,17 @@ pipsa_cont_integrate <- function(f, a, b, breaks = NULL) {
 
   total <- 0
   for (i in seq_len(length(pts) - 1)) {
-    total <- total + integrate(f_vec, pts[i], pts[i + 1], rel.tol = 1e-10)$value
+    piece <- tryCatch(
+      integrate(f_vec, pts[i], pts[i + 1], rel.tol = 1e-10)$value,
+      # Numerical densities (pipsa_cont_pdf_from_cdf()) are too noisy for
+      # 1e-10 near kinks: retry with a looser tolerance instead of crashing
+      error = function(e) {
+        integrate(f_vec, pts[i], pts[i + 1],
+          rel.tol = 1e-7, abs.tol = 1e-8, subdivisions = 1000L
+        )$value
+      }
+    )
+    total <- total + piece
   }
   sgn * total
 }
