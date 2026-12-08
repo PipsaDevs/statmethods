@@ -128,9 +128,9 @@
     f_ratio <- s1_sq / s2_sq
     if (is.null(equal_var)) {
       # Both samples constant: 0 / 0 = NaN, but the variances ARE equal (0)
-      equal_var <- is.nan(f_ratio) ||
-        (f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-          f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1))
+      f_lo <- qf(alpha / 2, n1 - 1, n2 - 1)
+      f_hi <- qf(1 - alpha / 2, n1 - 1, n2 - 1)
+      equal_var <- is.nan(f_ratio) || (f_ratio >= f_lo && f_ratio <= f_hi)
     }
     if (equal_var) {
       case <- "pooled"
@@ -1561,7 +1561,10 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
       params <- unlist(params)
       p_names <- names(params)
       if (!is.numeric(params) || is.null(p_names) || any(p_names == "")) {
-        stop("params must be named, e.g. c(lambda = 2), c(p = 0.3) or c(mean = 50, sd = 10)")
+        stop(
+          "params must be named, e.g. c(lambda = 2), c(p = 0.3) or ",
+          "c(mean = 50, sd = 10)"
+        )
       }
       p_names[p_names == "mu"] <- "mean"
       p_names[p_names == "sigma"] <- "sd"
@@ -1574,10 +1577,14 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
       )
       unknown <- setdiff(p_names, allowed)
       if (length(unknown)) {
+        hint <- if (length(allowed)) {
+          paste0(" (use ", paste(allowed, collapse = ", "), ")")
+        } else {
+          " (uniform has no parameters)"
+        }
         stop(
-          "unknown params for dist = '", dist, "': ", paste(unknown, collapse = ", "),
-          if (length(allowed)) paste0(" (use ", paste(allowed, collapse = ", "), ")") else
-            " (uniform has no parameters)"
+          "unknown params for dist = '", dist, "': ",
+          paste(unknown, collapse = ", "), hint
         )
       }
     }
