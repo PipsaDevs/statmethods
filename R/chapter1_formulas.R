@@ -825,6 +825,7 @@ pipsa_mode_intervals <- function(L_inf, L_sup, ni) {
   # Step 4: Mo = L_(i-1) + d1 / (d1 + d2) * a_i
   d1 <- heights[i] - previous_heights[i]
   d2 <- heights[i] - next_heights[i]
+  modes <- L_inf[i] + d1 / (d1 + d2) * widths[i]
   modes <- unique(modes[is.finite(modes)])
   return(modes)
 }
