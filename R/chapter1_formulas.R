@@ -615,3 +615,593 @@ pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
     Frequency = frequencies
   )
 }
+
+
+### FREQUENCY TABLES, GROUPED DATA & DEDUCTION SOLVERS
+
+#' Frequency table
+#'
+#' One row per different value x_i:
+#'
+#' @section Theory & Exam Note:
+#' One row per different value x_i:
+#' n_i = absolute frequency          f_i = n_i / N
+#' N_i = n_1 + ... + n_i             F_i = N_i / N
+#' with N = sum(n_i). The last N_i is N and the last F_i is 1.
+#'
+#' @param x Raw data (or the values x_i if ni is given).
+#' @param ni Frequencies.
+#' @return Data.frame with columns x_i, n_i, f_i, N_i, F_i.
+#' @export
+pipsa_freq_table <- function(x, ni = NULL) {
+  # Step 1: Values x_i and absolute frequencies n_i (sorted by x_i)
+  if (is.null(ni)) {
+    values <- sort(unique(x))
+    ni <- tabulate(match(x, values))
+  } else {
+    values <- x[order(x)]
+    ni <- ni[order(x)]
+  }
+  # Step 2: Relative and cumulative frequencies
+  N <- sum(ni)
+  fi <- ni / N
+  Ni <- cumsum(ni)
+  Fi <- Ni / N
+  # Step 3: Put everything in a table
+  table_result <- data.frame(x_i = values, n_i = ni, f_i = fi, N_i = Ni, F_i = Fi)
+  return(table_result)
+}
+
+#' Frequency table intervals
+#'
+#' Data grouped in classes [L_(i-1), L_i):
+#'
+#' @section Theory & Exam Note:
+#' Data grouped in classes [L_(i-1), L_i):
+#' class mark  x_i = (L_(i-1) + L_i) / 2
+#' width       a_i = L_i - L_(i-1)
+#' height      h_i = n_i / a_i      (histogram density, area = n_i)
+#' f_i = n_i / N,  N_i = cumulative n_i,  F_i = N_i / N
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Lower and upper limits.
+#' @param ni Frequency of each class.
+#' @return Data.frame with L_inf, L_sup, x_i, n_i, f_i, N_i, F_i, a_i, h_i.
+#' @export
+pipsa_freq_table_intervals <- function(L_inf, L_sup, ni) {
+  # Step 1: Class marks, widths and total N
+  class_marks <- (L_inf + L_sup) / 2
+  widths <- L_sup - L_inf
+  N <- sum(ni)
+  # Step 2: Relative and cumulative frequencies
+  fi <- ni / N
+  Ni <- cumsum(ni)
+  Fi <- Ni / N
+  # Step 3: Histogram heights h_i = n_i / a_i
+  heights <- ni / widths
+  table_result <- data.frame(
+    L_inf = L_inf, L_sup = L_sup, x_i = class_marks, n_i = ni,
+    f_i = fi, N_i = Ni, F_i = Fi, a_i = widths, h_i = heights
+  )
+  return(table_result)
+}
+
+#' Mean desc
+#'
+#' Arithmetic mean = centre of gravity of the data:
+#'
+#' @section Theory & Exam Note:
+#' Arithmetic mean = centre of gravity of the data:
+#' mean = sum(n_i * x_i) / N        (N = sum(n_i))
+#' For grouped data use the class marks as x_i.
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the mean.
+#' @export
+pipsa_mean <- function(x, ni = NULL) {
+  # Step 1: Values x_i and frequencies n_i
+  if (is.null(ni)) {
+    values <- sort(unique(x))
+    ni <- tabulate(match(x, values))
+  } else {
+    values <- x
+  }
+  # Step 2: Total number of data N
+  N <- sum(ni)
+  # Step 3: Mean = sum(n_i * x_i) / N
+  mean_x <- sum(ni * values) / N
+  return(mean_x)
+}
+
+#' Median desc
+#'
+#' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
+#'
+#' @section Theory & Exam Note:
+#' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
+#' (see quantile_discrete): D > 0 -> x_(E+1);  D = 0 -> (x_E + x_(E+1))/2.
+#' R's median() gives the same for raw data, but use this for tables.
+#' Dependencies: quantile_discrete().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the median.
+#' @export
+pipsa_median <- function(x, ni = NULL) {
+  # Step 1: The median is the quantile of order 0.5
+  median_x <- unname(pipsa_quantile(x, 0.5, ni))
+  return(median_x)
+}
+
+#' Median continuous
+#'
+#' Grouped data. Median class = first class with N_i >= N/2. Inside it,
+#'
+#' @section Theory & Exam Note:
+#' Grouped data. Median class = first class with N_i >= N/2. Inside it,
+#' linear interpolation:
+#' Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits.
+#' @param ni Class frequencies.
+#' @return One number: the median.
+#' @export
+pipsa_median_intervals <- function(L_inf, L_sup, ni) {
+  # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
+  N <- sum(ni)
+  cumulative <- cumsum(ni)
+  previous_cumulative <- c(0, cumulative)[1:length(ni)]
+  # Step 2: Median class = first class with N_i >= N/2
+  i <- which(cumulative >= N / 2 - 1e-9 & ni > 0)[1]
+  # Step 3: Linear interpolation inside the class
+  width <- L_sup[i] - L_inf[i]
+  median_x <- L_inf[i] + (N / 2 - previous_cumulative[i]) / ni[i] * width
+  return(median_x)
+}
+
+#' Quantile continuous
+#'
+#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#'
+#' @section Theory & Exam Note:
+#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#' interpolate linearly:
+#' Q_p = L_(i-1) + ( (p*N - N_(i-1)) / n_i ) * a_i
+#' L_(i-1) = lower limit, N_(i-1) = cumulative frequency of the previous
+#' class, n_i = frequency of the class, a_i = its width.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits.
+#' @param ni Class frequencies.
+#' @param p One or several orders in [0, 1].
+#' @return A named vector with the quantiles.
+#' @export
+pipsa_quantile_intervals <- function(L_inf, L_sup, ni, p) {
+  # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
+  N <- sum(ni)
+  cumulative <- cumsum(ni)
+  previous_cumulative <- c(0, cumulative)[1:length(ni)]
+  result <- numeric(length(p))
+  for (j in seq_along(p)) {
+    # Step 2: Quantile class = first class with N_i >= p*N
+    target <- p[j] * N
+    i <- which(cumulative >= target - 1e-9 & ni > 0)[1]
+    # Step 3: Linear interpolation inside the class
+    result[j] <- L_inf[i] + (target - previous_cumulative[i]) / ni[i] * (L_sup[i] - L_inf[i])
+  }
+  names(result) <- paste0("p=", p)
+  return(result)
+}
+
+#' Mode intervals
+#'
+#' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
+#'
+#' @section Theory & Exam Note:
+#' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
+#' highest n_i when the widths are different). Inside it:
+#' Mo = L_(i-1) + d1 / (d1 + d2) * a_i
+#' d1 = h_i - h_(i-1)      d2 = h_i - h_(i+1)
+#' Outside the table the heights are 0. Several classes with the same
+#' maximum height give several modes.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Class limits (in increasing order).
+#' @param ni Frequencies.
+#' @return A numeric vector with the mode(s).
+#' @export
+pipsa_mode_intervals <- function(L_inf, L_sup, ni) {
+  # Step 1: Widths and heights h_i = n_i / a_i
+  widths <- L_sup - L_inf
+  heights <- ni / widths
+  k <- length(heights)
+  # Step 2: Height of the previous and of the next class (0 outside the table)
+  previous_heights <- c(0, heights)[1:k]
+  next_heights <- c(heights, 0)[2:(k + 1)]
+  # Step 3: Modal class = maximum height (small tolerance for decimal data)
+  i <- which(abs(heights - max(heights)) < 1e-9)
+  # Step 4: Mo = L_(i-1) + d1 / (d1 + d2) * a_i
+  d1 <- heights[i] - previous_heights[i]
+  d2 <- heights[i] - next_heights[i]
+  modes <- unique(modes[is.finite(modes)])
+  return(modes)
+}
+
+#' Quasi variance
+#'
+#' Quasi-variance (sample variance) divides by N - 1:
+#'
+#' @section Theory & Exam Note:
+#' Quasi-variance (sample variance) divides by N - 1:
+#' s^2 = sum( n_i * (x_i - mean)^2 ) / (N - 1) = N / (N - 1) * s_n^2
+#' For raw data it equals R's var().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the quasi-variance (N >= 2).
+#' @export
+pipsa_quasi_variance <- function(x, ni = NULL) {
+  # Step 1: Values x_i and frequencies n_i
+  if (is.null(ni)) {
+    values <- sort(unique(x))
+    ni <- tabulate(match(x, values))
+  } else {
+    values <- x
+  }
+  # Step 2: Mean
+  N <- sum(ni)
+  mean_x <- sum(ni * values) / N
+  # Step 3: Sum of squared deviations divided by N - 1
+  quasi_var_x <- sum(ni * (values - mean_x)^2) / (N - 1)
+  return(quasi_var_x)
+}
+
+#' Range desc
+#'
+#' Range = distance between the extremes:  R = max(x) - min(x)
+#'
+#' @section Theory & Exam Note:
+#' Range = distance between the extremes:  R = max(x) - min(x)
+#' (only values with frequency > 0 count).
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return One number: the range.
+#' @export
+pipsa_range <- function(x, ni = NULL) {
+  # Step 1: Keep the values that really appear
+  if (!is.null(ni)) x <- x[ni > 0]
+  # Step 2: Maximum minus minimum
+  range_x <- max(x) - min(x)
+  return(range_x)
+}
+
+#' Destandarizar z
+#'
+#' Inverse of z = (X - mean) / s_n :
+#'
+#' @section Theory & Exam Note:
+#' Inverse of z = (X - mean) / s_n :
+#' X = mean_x + z_score * sd_x
+#' Use it when the exam gives the z value and asks for the original datum.
+#'
+#' @param z_score Standardised value(s).
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param sd_x Mean and standard deviation of the original variable.
+#' @return The original value(s).
+#' @export
+pipsa_destandardize_z <- function(z_score, mean_x, sd_x) {
+  # Step 1: X = mean + z * sd
+  original_values <- mean_x + z_score * sd_x
+  return(original_values)
+}
+
+#' Transform linear variable
+#'
+#' Linear change of variable  Y = a*X + b :
+#'
+#' @section Theory & Exam Note:
+#' Linear change of variable  Y = a*X + b :
+#' mean_Y = a * mean_X + b       (the mean feels a and b)
+#' var_Y  = a^2 * var_X          (the variance ignores b: a shift does
+#' not change the dispersion)
+#' s_Y    = |a| * s_X
+#'
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param var_x Mean and variance of X.
+#' @param a Lower bound or first parameter.
+#' @param b Coefficients.
+#' @return List(mean_y, var_y, sd_y).
+#' @export
+pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
+  # Step 1: New mean
+  mean_y <- a * mean_x + b
+  # Step 2: New variance (b disappears) and standard deviation
+  var_y <- a^2 * var_x
+  sd_y <- sqrt(var_y)
+  return(list(mean_y = mean_y, var_y = var_y, sd_y = sd_y))
+}
+
+#' Check symmetry criteria
+#'
+#' Three classical criteria to judge the shape of a distribution:
+#'
+#' @section Theory & Exam Note:
+#' Three classical criteria to judge the shape of a distribution:
+#' 1) mean vs median vs mode: all equal -> symmetric; mean > median
+#' (> mode) -> positive asymmetry (long right tail); mean < median
+#' (< mode) -> negative asymmetry (long left tail).
+#' 2) quartiles: compare (Q3 - Me) with (Me - Q1); Q3 - Me bigger ->
+#' positive asymmetry.
+#' 3) Fisher skewness g1 = mu_3 / s_n^3: 0 symmetric, > 0 positive,
+#' < 0 negative.
+#' Dependencies: mean_desc(), median_desc(), mode_desc(),
+#' quantile_discrete(), skewness_fisher().
+#'
+#' @param x Raw data (or values x_i).
+#' @param ni Optional frequencies.
+#' @return List(mean, median, modes, Q1, Q3, Q3_minus_Me, Me_minus_Q1, g1, criterion_mean_median, criterion_mean_mode, criterion_quartiles, criterion_fisher); the last four are texts.
+#' @export
+pipsa_symmetry_criteria <- function(x, ni = NULL) {
+  # Step 1: Mean, median, mode(s), quartiles and Fisher skewness
+  mean_x <- pipsa_mean(x, ni)
+  median_x <- pipsa_median(x, ni)
+  modes <- pipsa_stat_mode(x, ni, all = TRUE)
+  q1 <- unname(pipsa_quantile(x, 0.25, ni))
+  q3 <- unname(pipsa_quantile(x, 0.75, ni))
+  g1 <- pipsa_f_skewness(x, ni = ni)
+  # Step 2: A positive difference means positive asymmetry, negative -> negative
+  verdict <- function(d) if (abs(d) < 1e-9) "symmetric" else if (d > 0) "positive asymmetry" else "negative asymmetry"
+  # Step 3: Apply the three criteria (the mode is used only if it is unique)
+  mean_vs_mode <- if (length(modes) == 1) verdict(mean_x - modes) else "several modes: not applicable"
+  return(list(
+    mean = mean_x, median = median_x, modes = modes, Q1 = q1, Q3 = q3,
+    Q3_minus_Me = q3 - median_x, Me_minus_Q1 = median_x - q1, g1 = g1,
+    criterion_mean_median = verdict(mean_x - median_x),
+    criterion_mean_mode = mean_vs_mode,
+    criterion_quartiles = verdict((q3 - median_x) - (median_x - q1)),
+    criterion_fisher = verdict(g1)
+  ))
+}
+
+#' Reconstruct histogram
+#'
+#' In a histogram the AREA of each bar is the frequency:
+#'
+#' @section Theory & Exam Note:
+#' In a histogram the AREA of each bar is the frequency:
+#' n_i = h_i * a_i        (height h_i = density, width a_i)
+#' If the heights are only proportional (or rounded) and the total N is
+#' known, rescale so that the areas add up EXACTLY to N:
+#' n_i = h_i * a_i * N / sum(h_i * a_i)
+#' This works the same whether the areas add up to 99.9, to 100 or to 1.0
+#' (densities given as relative frequencies): after the rescaling the
+#' total is N in all three cases.
+#' Without N the areas are kept as they are and f_i = n_i / sum(n_i), so
+#' f_i, N_i and F_i are still correct whatever the total is.
+#' Then f_i = n_i / total and N_i, F_i are the cumulative columns.
+#'
+#' @param h_i Bar heights.
+#' @param a_i Class widths.
+#' @param N Optional total.
+#' @return Data.frame with columns h_i, a_i, n_i, f_i, N_i, F_i.
+#' @export
+pipsa_reconstruct_histogram <- function(h_i, a_i, N = NULL) {
+  # Step 1: Absolute frequency = area of each bar
+  ni <- h_i * a_i
+  # Step 2: Rescale so the frequencies add up to N (only if N is given)
+  if (!is.null(N)) ni <- ni * N / sum(ni)
+  # Step 3: Total, relative and cumulative frequencies
+  total <- sum(ni)
+  table_result <- data.frame(
+    h_i = h_i, a_i = a_i, n_i = ni, f_i = ni / total,
+    N_i = cumsum(ni), F_i = cumsum(ni) / total
+  )
+  return(table_result)
+}
+
+#' Deduce sample two obs
+#'
+#' Sample of N = 2 observations x1, x2:
+#'
+#' @section Theory & Exam Note:
+#' Sample of N = 2 observations x1, x2:
+#' mean = (x1 + x2) / 2
+#' var  = ((x1 - mean)^2 + (x2 - mean)^2) / 2 = ((x2 - x1) / 2)^2
+#' so the two data are symmetric around the mean and each one is exactly
+#' one standard deviation away from it:
+#' x1, x2 = mean_val -/+ sd_val        (sd divides by N, UMA rule)
+#' If the exam gives the QUASI-standard deviation s (divides by N - 1 = 1),
+#' first convert it: sd_val = s / sqrt(2).
+#'
+#' @param mean_val Mean.
+#' @param sd_val Standard deviation (divides by N).
+#' @return The vector c(x1, x2) with x1 <= x2.
+#' @export
+pipsa_deduce_sample_two_obs <- function(mean_val, sd_val) {
+  # Step 1: Smaller observation = mean - sd
+  x1 <- mean_val - sd_val
+  # Step 2: Larger observation = mean + sd
+  x2 <- mean_val + sd_val
+  return(c(x1, x2))
+}
+
+#' Deduce sample three obs
+#'
+#' Sample of N = 3 observations x1, x2, x3 with known mean, variance
+#'
+#' @section Theory & Exam Note:
+#' Sample of N = 3 observations x1, x2, x3 with known mean, variance
+#' (divides by N) and one datum x1. Two unknowns, two equations:
+#' sum x   = 3 * mean            ->  S = x2 + x3   = 3*mean - x1
+#' sum x^2 = 3 * (var + mean^2)  ->  Q = x2^2 + x3^2 = 3*(var + mean^2) - x1^2
+#' From (x2 + x3)^2 = x2^2 + x3^2 + 2*x2*x3 we get the product:
+#' P = x2 * x3 = (S^2 - Q) / 2
+#' so x2 and x3 are the two roots of the quadratic  u^2 - S*u + P = 0:
+#' u = (S -/+ sqrt(S^2 - 4*P)) / 2
+#' If the exam gives the quasi-variance, first use var = quasi_var * 2 / 3.
+#' If S^2 - 4*P < 0 there is no real solution (R returns NaN). A tiny
+#' negative value caused only by decimals (x2 = x3) is treated as 0.
+#'
+#' @param mean_val Mean.
+#' @param var_val Variance (divides by N).
+#' @param x1 Known datum.
+#' @return The named vector c(x1, x2, x3) with x2 <= x3.
+#' @export
+pipsa_deduce_sample_three_obs <- function(mean_val, var_val, x1) {
+  # Step 1: Sum S and sum of squares Q of the two unknown data
+  sum_x2_x3 <- 3 * mean_val - x1
+  sum_sq_x2_x3 <- 3 * (var_val + mean_val^2) - x1^2
+  # Step 2: Product P = x2 * x3
+  product <- (sum_x2_x3^2 - sum_sq_x2_x3) / 2
+  # Step 3: Roots of u^2 - S*u + P = 0 (a discriminant of about -1e-12 is really 0)
+  discriminant <- sum_x2_x3^2 - 4 * product
+  if (abs(discriminant) < 1e-9) discriminant <- 0
+  x2 <- (sum_x2_x3 - sqrt(discriminant)) / 2
+  x3 <- (sum_x2_x3 + sqrt(discriminant)) / 2
+  return(c(x1 = x1, x2 = x2, x3 = x3))
+}
+
+#' Combined mean variance
+#'
+#' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
+#'
+#' @section Theory & Exam Note:
+#' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
+#' global mean   = (n1*mean1 + n2*mean2) / N
+#' var_intra     = (n1*var1 + n2*var2) / N               (inside the groups)
+#' var_inter     = (n1*(mean1 - mean_g)^2 + n2*(mean2 - mean_g)^2) / N
+#' (between the groups)
+#' var_global    = var_intra + var_inter
+#' Why it works: the total variability = average variability inside each
+#' group + variability of the group means around the global mean.
+#' All variances divide by N (UMA rule).
+#'
+#' @param n1 Parameter `n1` (see Details).
+#' @param mean1 Parameter `mean1` (see Details).
+#' @param var1 Size, mean and variance of group 1.
+#' @param n2 Parameter `n2` (see Details).
+#' @param mean2 Parameter `mean2` (see Details).
+#' @param var2 Size, mean and variance of group 2.
+#' @return List(N, mean_global, var_intra, var_inter, var_global, sd_global).
+#' @export
+pipsa_combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
+  # Step 1: Total size and global mean
+  N <- n1 + n2
+  mean_global <- (n1 * mean1 + n2 * mean2) / N
+  # Step 2: Variance inside the groups (intra)
+  var_intra <- (n1 * var1 + n2 * var2) / N
+  # Step 3: Variance between the groups (inter)
+  var_inter <- (n1 * (mean1 - mean_global)^2 + n2 * (mean2 - mean_global)^2) / N
+  # Step 4: Global variance = intra + inter
+  var_global <- var_intra + var_inter
+  return(list(
+    N = N, mean_global = mean_global, var_intra = var_intra,
+    var_inter = var_inter, var_global = var_global, sd_global = sqrt(var_global)
+  ))
+}
+
+#' Correct erroneous data
+#'
+#' The mean and variance of the wrong sample let us rebuild the two sums:
+#'
+#' @section Theory & Exam Note:
+#' The mean and variance of the wrong sample let us rebuild the two sums:
+#' sum x   = N * mean_old
+#' sum x^2 = N * (var_old + mean_old^2)
+#' Replace the wrong value x_old by the right one x_new:
+#' sum x_new   = sum x   - x_old   + x_new
+#' sum x^2_new = sum x^2 - x_old^2 + x_new^2          (N does not change)
+#' If x_old must only be REMOVED (x_new = NULL) nothing is added and N_new = N - 1.
+#' Then:  mean_new = sum x_new / N_new
+#' var_new  = sum x^2_new / N_new - mean_new^2
+#' var_old divides by N. If the exam gives the quasi-variance, first use
+#' var_old = quasi_var * (N - 1) / N.
+#'
+#' @param N Size of the wrong sample.
+#' @param mean_old Parameter `mean_old` (see Details).
+#' @param var_old Its mean and variance.
+#' @param x_old The erroneous value.
+#' @param x_new The right value (NULL = remove x_old).
+#' @return List(N_new, sum_x_old, sum_x2_old, sum_x_new, sum_x2_new, mean_new, var_new, sd_new).
+#' @export
+pipsa_correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NULL) {
+  # Step 1: Rebuild sum(x) and sum(x^2) of the wrong sample
+  sum_x_old <- N * mean_old
+  sum_x2_old <- N * (var_old + mean_old^2)
+  # Step 2: New size and value added (nothing is added if we only remove x_old)
+  N_new <- if (is.null(x_new)) N - 1 else N
+  added <- if (is.null(x_new)) 0 else x_new
+  # Step 3: Take out x_old and put in x_new in both sums
+  sum_x_new <- sum_x_old - x_old + added
+  sum_x2_new <- sum_x2_old - x_old^2 + added^2
+  # Step 4: Corrected mean and variance
+  mean_new <- sum_x_new / N_new
+  var_new <- sum_x2_new / N_new - mean_new^2
+  return(list(
+    N_new = N_new, sum_x_old = sum_x_old, sum_x2_old = sum_x2_old,
+    sum_x_new = sum_x_new, sum_x2_new = sum_x2_new,
+    mean_new = mean_new, var_new = var_new, sd_new = sqrt(var_new)
+  ))
+}
+
+#' Proportion above threshold
+#'
+#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#'
+#' @section Theory & Exam Note:
+#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#' assumed UNIFORMLY spread, so the part of the class above the threshold t
+#' is proportional to the length above t:
+#' share_i = (L_i - t) / a_i       (a_i = L_i - L_(i-1))
+#' share_i = 1 if the whole class is above t and 0 if it is all below t.
+#' n_above = sum(n_i * share_i)
+#' proportion = n_above / N        percentage = 100 * proportion
+#' For the part BELOW the threshold use 1 - proportion.
+#'
+#' @param L_inf Numeric vector of lower class limits.
+#' @param L_sup Lower and upper class limits.
+#' @param ni Class frequencies.
+#' @param threshold The value t.
+#' @return List(N, n_above, proportion, percentage).
+#' @export
+pipsa_prop_above_threshold <- function(L_inf, L_sup, ni, threshold) {
+  # Step 1: Class widths and total N
+  widths <- L_sup - L_inf
+  N <- sum(ni)
+  # Step 2: Share of each class above the threshold (between 0 and 1)
+  share_above <- pmin(pmax((L_sup - threshold) / widths, 0), 1)
+  # Step 3: Number and proportion of data above the threshold
+  n_above <- sum(ni * share_above)
+  proportion <- n_above / N
+  return(list(N = N, n_above = n_above, proportion = proportion, percentage = 100 * proportion))
+}
+
+#' Deduce linear transform params
+#'
+#' If Y = a*X + b, the mean and the standard deviation transform as:
+#'
+#' @section Theory & Exam Note:
+#' If Y = a*X + b, the mean and the standard deviation transform as:
+#' mean_y = a * mean_x + b
+#' sd_y   = |a| * sd_x
+#' Taking a > 0 (the usual case; if the exam says Y is a decreasing
+#' function of X, change the sign of a):
+#' a = sd_y / sd_x
+#' b = mean_y - a * mean_x
+#'
+#' @param mean_x Parameter `mean_x` (see Details).
+#' @param sd_x Mean and standard deviation of X.
+#' @param mean_y Parameter `mean_y` (see Details).
+#' @param sd_y Mean and standard deviation of Y.
+#' @return List(a, b) for Y = a*X + b.
+#' @export
+pipsa_deduce_linear_transform <- function(mean_x, sd_x, mean_y, sd_y) {
+  # Step 1: Slope a = sd_y / sd_x
+  a <- sd_y / sd_x
+  # Step 2: Intercept b = mean_y - a * mean_x
+  b <- mean_y - a * mean_x
+  return(list(a = a, b = b))
+}

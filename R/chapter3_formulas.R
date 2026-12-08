@@ -214,3 +214,174 @@ pipsa_calculate_deflation <- function(nominal_values, cpi_index) {
     Purchasing_Power = purchasing_power_factor
   )
 }
+
+
+### SEASONAL DECOMPOSITION, FORECASTS & INDEX NUMBERS
+
+#' Create timeseries
+#'
+#' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
+#'
+#' @section Theory & Exam Note:
+#' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
+#' knows its calendar. frequency = k = observations per year (4 =
+#' quarterly, 12 = monthly). The decomposition functions need it.
+#' Example: create_timeseries(c(5, 7, 6, 9), start = c(2020, 1),
+#' frequency = 4) -> first datum = 1st quarter of 2020.
+#'
+#' @param data Observations in time order.
+#' @param start \code{c(year, season)} of the first observation.
+#' @param frequency Seasons per year.
+#' @return A ts object.
+#' @export
+pipsa_create_timeseries <- function(data, start, frequency) {
+  # Step 1: Build the time series
+  time_series <- stats::ts(data, start = start, frequency = frequency)
+  return(time_series)
+}
+
+#' Seasonal decomposition multiplicative
+#'
+#' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
+#'
+#' @section Theory & Exam Note:
+#' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
+#' E, accidental A). UMA method:
+#' 1) T*C = centered moving average of order k (k = frequency)
+#' 2) E*A = X_t / (T*C)
+#' 3) raw seasonal index of each season = mean of its E*A values
+#' 4) IVE (seasonal variation indices) = raw indices * k / sum(raw)
+#' so the k indices ADD UP TO k (average index = 1)
+#' 5) deseasonalised series D_t = X_t / IVE_season
+#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
+#' Forecast = (a + b*t) * IVE_season  (see forecast_timeseries).
+#'
+#' @param x_ts Ts object (k = frequency, all values > 0, N >= 2k).
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @export
+pipsa_decompose_multiplicative <- function(x_ts) {
+  # Step 1: Period k, number of data N, values and season (1..k) of each datum
+  k <- stats::frequency(x_ts)
+  N <- length(x_ts)
+  x_values <- as.numeric(x_ts)
+  season <- as.integer(stats::cycle(x_ts))
+  # Step 2: Trend-cycle = centered moving average of order k
+  weights <- if (k %% 2 == 0) c(0.5, rep(1, k - 1), 0.5) / k else rep(1 / k, k)
+  trend_cycle <- as.numeric(stats::filter(x_values, weights, sides = 2))
+  # Step 3: Seasonal * irregular = X_t / (T*C), averaged by season
+  seasonal_irregular <- x_values / trend_cycle
+  raw_indices <- as.numeric(tapply(seasonal_irregular, season, mean, na.rm = TRUE))
+  # Step 4: IVE: the k indices add up to k
+  IVE <- raw_indices * k / sum(raw_indices)
+  # Step 5: Deseasonalised series and its trend line D_t = a + b*t
+  deseasonalized <- x_values / IVE[season]
+  t_values <- 1:N
+  b <- sum((t_values - mean(t_values)) * (deseasonalized - mean(deseasonalized))) / sum((t_values - mean(t_values))^2)
+  a <- mean(deseasonalized) - b * mean(t_values)
+  # Step 6: Give the calendar back to the series
+  to_ts <- function(values) stats::ts(values, start = stats::start(x_ts), frequency = k)
+  return(list(
+    type = "multiplicative", k = k, N = N, start_position = season[1],
+    Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
+    Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
+    Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)
+  ))
+}
+
+#' Seasonal decomposition additive
+#'
+#' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
+#'
+#' @section Theory & Exam Note:
+#' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
+#' A). Same method as the multiplicative one, with differences:
+#' 1) T = centered moving average of order k (k = frequency)
+#' 2) E + A = X_t - T
+#' 3) raw seasonal index of each season = mean of its E + A values
+#' 4) IVE = raw indices - mean(raw indices)  -> they ADD UP TO 0
+#' 5) deseasonalised series D_t = X_t - IVE_season
+#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
+#' Forecast = (a + b*t) + IVE_season  (see forecast_timeseries).
+#'
+#' @param x_ts Ts object (k = frequency, N >= 2k).
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @export
+pipsa_decompose_additive <- function(x_ts) {
+  # Step 1: Period k, number of data N, values and season (1..k) of each datum
+  k <- stats::frequency(x_ts)
+  N <- length(x_ts)
+  x_values <- as.numeric(x_ts)
+  season <- as.integer(stats::cycle(x_ts))
+  # Step 2: Trend-cycle = centered moving average of order k
+  weights <- if (k %% 2 == 0) c(0.5, rep(1, k - 1), 0.5) / k else rep(1 / k, k)
+  trend_cycle <- as.numeric(stats::filter(x_values, weights, sides = 2))
+  # Step 3: Seasonal + irregular = X_t - T, averaged by season
+  seasonal_irregular <- x_values - trend_cycle
+  raw_indices <- as.numeric(tapply(seasonal_irregular, season, mean, na.rm = TRUE))
+  # Step 4: IVE: the k indices add up to 0
+  IVE <- raw_indices - mean(raw_indices)
+  # Step 5: Deseasonalised series and its trend line D_t = a + b*t
+  deseasonalized <- x_values - IVE[season]
+  t_values <- 1:N
+  b <- sum((t_values - mean(t_values)) * (deseasonalized - mean(deseasonalized))) / sum((t_values - mean(t_values))^2)
+  a <- mean(deseasonalized) - b * mean(t_values)
+  # Step 6: Give the calendar back to the series
+  to_ts <- function(values) stats::ts(values, start = stats::start(x_ts), frequency = k)
+  return(list(
+    type = "additive", k = k, N = N, start_position = season[1],
+    Trend_Cycle = to_ts(trend_cycle), Seasonal_Irregular = to_ts(seasonal_irregular),
+    Seasonal_Indices = IVE, IVE = IVE, Deseasonalized_Series = to_ts(deseasonalized),
+    Trend_Coefficients = c(a = a, b = b), Fitted_Trend = to_ts(a + b * t_values)
+  ))
+}
+
+#' Forecast timeseries
+#'
+#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#'
+#' @section Theory & Exam Note:
+#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#' seasonality back:
+#' multiplicative:  forecast_t = (a + b*t) * IVE_season(t)
+#' additive      :  forecast_t = (a + b*t) + IVE_season(t)
+#' season(t) = position inside the year of time t (the series does not
+#' have to start in season 1).
+#' Dependencies: a decomposition object (it is the input).
+#'
+#' @param decomp_obj Result of seasonal_decomposition_multiplicative() or seasonal_decomposition_additive().
+#' @param periods_future How many future periods.
+#' @return Data.frame with t, Trend, Seasonal_Index, Forecast.
+#' @export
+pipsa_forecast_timeseries <- function(decomp_obj, periods_future) {
+  # Step 1: Future times N+1, N+2, ...
+  future_t <- decomp_obj$N + 1:periods_future
+  # Step 2: Trend line a + b*t
+  future_trend <- decomp_obj$Trend_Coefficients[["a"]] + decomp_obj$Trend_Coefficients[["b"]] * future_t
+  # Step 3: Season of each future time and its index IVE
+  future_season <- (decomp_obj$start_position - 1 + future_t - 1) %% decomp_obj$k + 1
+  future_ive <- unname(decomp_obj$IVE[future_season])
+  # Step 4: Put the seasonality back
+  if (decomp_obj$type == "multiplicative") forecast_values <- future_trend * future_ive else forecast_values <- future_trend + future_ive
+  return(data.frame(t = future_t, Trend = future_trend, Seasonal_Index = future_ive, Forecast = forecast_values))
+}
+
+#' Simple index
+#'
+#' Simple index number: value of each period relative to the BASE period:
+#'
+#' @section Theory & Exam Note:
+#' Simple index number: value of each period relative to the BASE period:
+#' I_t = X_t / X_base * 100
+#' The base period always has index 100. I_t = 125 means +25% with
+#' respect to the base.
+#'
+#' @param x Values in time order.
+#' @param base_index POSITION (1, 2, 3.
+#' @param base Value given to the base (100).
+#' @return A vector with the index of every period.
+#' @export
+pipsa_simple_index <- function(x, base_index = 1, base = 100) {
+  # Step 1: I_t = X_t / X_base * 100
+  index_values <- as.numeric(x) / x[base_index] * base
+  return(index_values)
+}

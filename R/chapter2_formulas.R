@@ -828,3 +828,314 @@ pipsa_identify_regression_lines <- function(line1, line2) {
   # If both fail, the problem data itself is mathematically invalid
   stop("Invalid lines. Neither configuration produces an r^2 between 0 and 1.")
 }
+
+
+### CONTINGENCY TABLES, REGRESSION MODELS & DEDUCTION SOLVERS
+
+#' Marginal distributions
+#'
+#' Marginal distributions = totals of rows and columns:
+#'
+#' @section Theory & Exam Note:
+#' Marginal distributions = totals of rows and columns:
+#' n_i. = sum_j n_ij  (distribution of X)    f_i. = n_i. / N
+#' n_.j = sum_i n_ij  (distribution of Y)    f_.j = n_.j / N
+#'
+#' @param tab Table of frequencies n_ij.
+#' @return List(N, X_abs, Y_abs, X_rel, Y_rel).
+#' @export
+pipsa_marginal_distributions <- function(tab) {
+  # Step 1: Plain matrix and total N
+  n_ij <- unclass(as.matrix(tab))
+  N <- sum(n_ij)
+  # Step 2: Marginal absolute frequencies n_i. and n_.j
+  x_absolute <- rowSums(n_ij)
+  y_absolute <- colSums(n_ij)
+  # Step 3: Marginal relative frequencies f_i. and f_.j
+  return(list(
+    N = N, X_abs = x_absolute, Y_abs = y_absolute,
+    X_rel = x_absolute / N, Y_rel = y_absolute / N
+  ))
+}
+
+#' Conditional distributions
+#'
+#' Conditional distribution = one row (or column) divided by its total:
+#'
+#' @section Theory & Exam Note:
+#' Conditional distribution = one row (or column) divided by its total:
+#' Y | X = x_i :  f(y_j | x_i) = n_ij / n_i.     (each ROW sums to 1)
+#' X | Y = y_j :  f(x_i | y_j) = n_ij / n_.j     (each COLUMN sums to 1)
+#'
+#' @param tab Table of frequencies n_ij (no empty row or column).
+#' @return List(Y_given_X, X_given_Y): two matrices of relative frequencies.
+#' @export
+pipsa_cond_distributions <- function(tab) {
+  # Step 1: Plain matrix, row totals n_i. and column totals n_.j
+  n_ij <- unclass(as.matrix(tab))
+  row_totals <- rowSums(n_ij)
+  column_totals <- colSums(n_ij)
+  # Step 2: Divide each row by its total, each column by its total
+  y_given_x <- n_ij / row_totals
+  x_given_y <- sweep(n_ij, 2, column_totals, "/")
+  return(list(Y_given_X = y_given_x, X_given_Y = x_given_y))
+}
+
+#' Expected frequencies
+#'
+#' Frequencies the table WOULD have if X and Y were independent:
+#'
+#' @section Theory & Exam Note:
+#' Frequencies the table WOULD have if X and Y were independent:
+#' e_ij = n_i. * n_.j / N
+#' They keep the same marginal totals as the observed table.
+#'
+#' @param tab Table of frequencies n_ij.
+#' @return A matrix of expected frequencies e_ij.
+#' @export
+pipsa_expected_frequencies <- function(tab) {
+  # Step 1: Plain matrix, totals and N
+  n_ij <- unclass(as.matrix(tab))
+  N <- sum(n_ij)
+  # Step 2: e_ij = n_i. * n_.j / N
+  expected <- outer(rowSums(n_ij), colSums(n_ij)) / N
+  dimnames(expected) <- dimnames(n_ij)
+  return(expected)
+}
+
+#' Regression X on Y
+#'
+#' Least-squares line that predicts X from Y:   x = a + b*y
+#'
+#' @section Theory & Exam Note:
+#' Least-squares line that predicts X from Y:   x = a + b*y
+#' b = s_xy / s_y^2            a = mean_x - b * mean_y
+#' Solving for y gives the SAME line as  y = a_y + b_y*x  with
+#' b_y = 1 / b       a_y = -a / b
+#' Both regression lines cross at (mean_x, mean_y) and r^2 = b_yx * b_xy.
+#' PREDICTIONS (no ambiguity):
+#' $predict(y_val) = $predict_x_given_y(y_val) = a + b*y_val   -> gives X
+#' $predict_y_given_x(x_val) = a_y + b_y*x_val                 -> gives Y
+#' ERRORS:
+#' SSE, MSE, RMSE, R2 : measured on Y (original scale) with the
+#' line y = a_y + b_y*x, as in the other models.
+#' SSE_x, MSE_x, RMSE_x : errors of predicting X from Y with
+#' x = a + b*y. The R2 of THIS regression is r2.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired raw data (s_xy different from 0).
+#' @return List(a, b, a_y, b_y, r2, SSE, MSE, RMSE, R2, SSE_x, MSE_x, RMSE_x, equation, equation_y, predict, predict_x_given_y, predict_y_given_x); a and b belong to x = a + b*y.
+#' @export
+pipsa_regression_x_on_y <- function(x, y) {
+  # Step 1: N, means, covariance and variances (all divide by N)
+  N <- length(x)
+  mean_x <- mean(x)
+  mean_y <- mean(y)
+  cov_xy <- sum((x - mean_x) * (y - mean_y)) / N
+  var_x <- sum((x - mean_x)^2) / N
+  var_y <- sum((y - mean_y)^2) / N
+  # Step 2: Line x = a + b*y and the same line written as y = a_y + b_y*x
+  b <- cov_xy / var_y
+  a <- mean_x - b * mean_y
+  b_y <- 1 / b
+  a_y <- -a / b
+  # Step 3: Errors on Y (line y = a_y + b_y*x) and errors on X (line x = a + b*y)
+  SSE <- sum((y - (a_y + b_y * x))^2)
+  MSE <- SSE / N
+  R2 <- 1 - MSE / var_y
+  SSE_x <- sum((x - (a + b * y))^2)
+  MSE_x <- SSE_x / N
+  # Step 4: r^2 = b_yx * b_xy, equations and prediction functions
+  r2 <- cov_xy^2 / (var_x * var_y)
+  equation <- sprintf("x = %.4f + (%.4f)*y", pipsa_trunc4(a), pipsa_trunc4(b))
+  equation_y <- sprintf("y = %.4f + (%.4f)*x", pipsa_trunc4(a_y), pipsa_trunc4(b_y))
+  predict_x_given_y <- function(y_val) a + b * y_val
+  predict_y_given_x <- function(x_val) a_y + b_y * x_val
+  return(list(
+    a = a, b = b, a_y = a_y, b_y = b_y, r2 = r2, SSE = SSE, MSE = MSE,
+    RMSE = sqrt(MSE), R2 = R2, SSE_x = SSE_x, MSE_x = MSE_x, RMSE_x = sqrt(MSE_x),
+    equation = equation, equation_y = equation_y,
+    predict = predict_x_given_y, predict_x_given_y = predict_x_given_y,
+    predict_y_given_x = predict_y_given_x
+  ))
+}
+
+#' Regression polynomial
+#'
+#' Polynomial model (default quadratic)  y = a + b*x + c*x^2 + ...
+#'
+#' @section Theory & Exam Note:
+#' Polynomial model (default quadratic)  y = a + b*x + c*x^2 + ...
+#' Least squares in matrix form, M = columns (1, x, x^2, ...):
+#' coefficients = solve( t(M) %*% M ) %*% t(M) %*% y
+#' (the "normal equations"). Errors on the ORIGINAL y.
+#' Dependencies: trunc_4().
+#'
+#' @param x Numeric vector of observations (or values if `ni` is provided).
+#' @param y Paired data (at least degree + 1 different x).
+#' @param degree Degree of the polynomial (2 = quadratic).
+#' @return List(coefficients, a, b, c, SSE, MSE, RMSE, R2, equation, predict); c is NA when degree = 1.
+#' @export
+pipsa_regression_polynomial <- function(x, y, degree = 2) {
+  # Step 1: Matrix M with columns 1, x, x^2, ...
+  N <- length(x)
+  M <- outer(x, 0:degree, "^")
+  # Step 2: Normal equations (t(M) M) coefficients = t(M) y
+  coefficients <- drop(solve(t(M) %*% M, t(M) %*% y))
+  # Step 3: Errors on the ORIGINAL Y
+  SSE <- sum((y - drop(M %*% coefficients))^2)
+  MSE <- SSE / N
+  R2 <- 1 - MSE / (sum((y - mean(y))^2) / N)
+  # Step 4: Equation text "y = (a) + (b)*x + (c)*x^2"
+  x_terms <- c("", "*x", if (degree >= 2) paste0("*x^", 2:degree))
+  equation <- paste("y =", paste0("(", sprintf("%.4f", pipsa_trunc4(coefficients)), ")", x_terms, collapse = " + "))
+  predict_function <- function(x_new) drop(outer(x_new, 0:degree, "^") %*% coefficients)
+  return(list(
+    coefficients = coefficients, a = coefficients[1], b = coefficients[2], c = coefficients[3],
+    SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
+}
+
+#' Regression custom linear
+#'
+#' Any model LINEAR IN ITS COEFFICIENTS:  Y = c1*M1 + c2*M2 + ...
+#'
+#' @section Theory & Exam Note:
+#' Any model LINEAR IN ITS COEFFICIENTS:  Y = c1*M1 + c2*M2 + ...
+#' where each column Mj is a function of the data that YOU build.
+#' WEIGHTED normal equations (W = diagonal matrix with the frequencies w_i):
+#' coefficients = solve( t(M) %*% W %*% M ) %*% t(M) %*% W %*% Y
+#' Without w every row counts once (W = identity).
+#' Example  Z = c + d*ln(X*Y):      M <- cbind(1, log(x*y)),  Y_vector <- z
+#' Example  y = a + b*x + c*ln(x):  M <- cbind(1, x, log(x))
+#' JOINT FREQUENCY TABLE: one row per cell (x_i, y_j) and w = n_ij
+#' (see the weights alternative in table_to_vectors()).
+#' ERRORS are measured on the ORIGINAL target variable:
+#' SSE = sum( w_i * (y_orig_i - yhat_orig_i)^2 )     MSE = SSE / N
+#' R2  = 1 - MSE / s_n^2(y_orig)        (N = sum(w), s_n^2 divides by N)
+#' * Target NOT transformed (Z = c + d*ln(X*Y)): leave y_orig = NULL, the
+#' errors are measured on Y_vector itself.
+#' * Target transformed (Y_vector = ln(y) or 1/y): give the raw data in
+#' y_orig and the back-transformation in inverse, so that
+#' yhat_orig = inverse(M %*% coefficients). For example:
+#' ln(y) -> inverse = exp         1/y -> inverse = function(v) 1 / v
+#' Dependencies: trunc_4().
+#'
+#' @param X_matrix Matrix M, one column per term (add a column of 1s if the model has a constant).
+#' @param Y_vector The variable that is fitted.
+#' @param w Optional frequency of each row of M.
+#' @param y_orig Optional raw target on its original scale.
+#' @param inverse Optional function that undoes the transformation of Y_vector (default: none).
+#' @return List(coefficients, a, b, SSE, MSE, RMSE, R2, equation, predict); a = first coefficient, b = second one. predict(new_matrix) needs a matrix with the same columns and returns the prediction on the ORIGINAL scale (inverse already applied).
+#' @export
+pipsa_regression_custom_linear <- function(X_matrix, Y_vector, w = NULL, y_orig = NULL, inverse = NULL) {
+  # Step 1: Matrix M, frequencies (all 1 if w = NULL) and total N
+  M <- as.matrix(X_matrix)
+  if (is.null(w)) w <- rep(1, nrow(M))
+  N <- sum(w)
+  # Step 2: Weighted normal equations (t(M) W M) coefficients = t(M) W Y
+  coefficients <- drop(solve(t(M) %*% (w * M), t(M) %*% (w * Y_vector)))
+  # Step 3: Original target and back-transformation (nothing if not given)
+  if (is.null(y_orig)) y_orig <- Y_vector
+  if (is.null(inverse)) inverse <- function(v) v
+  fitted_original <- inverse(drop(M %*% coefficients))
+  # Step 4: Errors on the ORIGINAL scale: R2 = 1 - MSE / s_n^2(y_orig)
+  SSE <- sum(w * (y_orig - fitted_original)^2)
+  MSE <- SSE / N
+  mean_original <- sum(w * y_orig) / N
+  var_original <- sum(w * (y_orig - mean_original)^2) / N
+  R2 <- 1 - MSE / var_original
+  # Step 5: Equation text "Y = (c1)*M1 + (c2)*M2 + ..." and prediction function
+  equation <- paste("Y =", paste0("(", sprintf("%.4f", pipsa_trunc4(coefficients)), ")*M", seq_along(coefficients), collapse = " + "))
+  predict_function <- function(new_matrix) inverse(drop(as.matrix(new_matrix) %*% coefficients))
+  return(list(
+    coefficients = coefficients, a = coefficients[1], b = coefficients[2],
+    SSE = SSE, MSE = MSE, RMSE = sqrt(MSE), R2 = R2,
+    equation = equation, predict = predict_function
+  ))
+}
+
+#' Variance decomposition regression
+#'
+#' In a regression the total variance of Y splits in two parts:
+#'
+#' @section Theory & Exam Note:
+#' In a regression the total variance of Y splits in two parts:
+#' var_y = var_explained + var_residual
+#' var_explained = R^2 * var_y          (what the model explains)
+#' var_residual  = MSE = (1 - R^2) * var_y   (what it does not explain)
+#' so  R^2 = var_explained / var_y = 1 - MSE / var_y.
+#' If you know R^2 (is_r2 = TRUE) you get the MSE; if you know the MSE
+#' (is_r2 = FALSE) you get R^2 and the explained variance.
+#' Variances divide by N (UMA rule).
+#'
+#' @param var_y Total variance of Y.
+#' @param r2_or_mse R^2 or MSE depending on is_r2.
+#' @param is_r2 TRUE if the second argument is R^2, FALSE if it is the MSE.
+#' @return List(var_y, var_explained, var_residual, r2).
+#' @export
+pipsa_variance_decomposition <- function(var_y, r2_or_mse, is_r2 = TRUE) {
+  # Step 1: Get R^2 (from the MSE if that is what we were given)
+  r2 <- if (is_r2) r2_or_mse else 1 - r2_or_mse / var_y
+  # Step 2: Explained variance = R^2 * var_y
+  var_explained <- r2 * var_y
+  # Step 3: Residual variance (MSE) = what is left of the total variance
+  var_residual <- var_y - var_explained
+  return(list(var_y = var_y, var_explained = var_explained, var_residual = var_residual, r2 = r2))
+}
+
+#' Transform regression coefficients
+#'
+#' Original line  Y = a + b*X.  New variables  X' = cx*X + dx,  Y' = cy*Y + dy.
+#'
+#' @section Theory & Exam Note:
+#' Original line  Y = a + b*X.  New variables  X' = cx*X + dx,  Y' = cy*Y + dy.
+#' Isolate  X = (X' - dx) / cx  and  Y = (Y' - dy) / cy  and substitute:
+#' (Y' - dy) / cy = a + b * (X' - dx) / cx
+#' Solving for Y' gives the new line  Y' = a' + b' * X'  with
+#' b' = b * cy / cx
+#' a' = cy * a + dy - b' * dx
+#' Changing the origin (dx, dy) only moves the intercept; changing the
+#' scale (cx, cy) also changes the slope.
+#'
+#' @param a_old Parameter `a_old` (see Details).
+#' @param b_old Intercept and slope of Y on X.
+#' @param cx Parameter `cx` (see Details).
+#' @param dx X' = cx*X + dx.
+#' @param cy Parameter `cy` (see Details).
+#' @param dy Y' = cy*Y + dy.
+#' @return List(a_new, b_new).
+#' @export
+pipsa_transform_reg_coefs <- function(a_old, b_old, cx, dx, cy, dy) {
+  # Step 1: New slope b' = b * cy / cx
+  b_new <- b_old * cy / cx
+  # Step 2: New intercept a' = cy * a + dy - b' * dx
+  a_new <- cy * a_old + dy - b_new * dx
+  return(list(a_new = a_new, b_new = b_new))
+}
+
+#' Reconstruct contingency independence
+#'
+#' If X and Y are independent, the joint relative frequency is the product
+#'
+#' @section Theory & Exam Note:
+#' If X and Y are independent, the joint relative frequency is the product
+#' of the marginal ones: f_ij = f_i. * f_.j. Multiplying by N:
+#' e_ij = (row_total_i * col_total_j) / N
+#' with N = sum(row_totals) = sum(col_totals) (both sums must be equal).
+#' This is the table of EXPECTED frequencies under independence.
+#' With a real table use row_totals = rowSums(table), col_totals = colSums(table).
+#'
+#' @param row_totals Marginal totals of X (rows).
+#' @param col_totals Marginal totals of Y (columns).
+#' @return The matrix of expected frequencies e_ij (rows = X, columns = Y).
+#' @export
+pipsa_expected_from_marginals <- function(row_totals, col_totals) {
+  # Step 1: Total number of data
+  N <- sum(row_totals)
+  # Step 2: e_ij = row_total_i * col_total_j / N for every cell
+  expected <- outer(row_totals, col_totals) / N
+  return(expected)
+}
