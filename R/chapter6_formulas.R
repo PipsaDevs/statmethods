@@ -127,8 +127,10 @@
   } else {
     f_ratio <- s1_sq / s2_sq
     if (is.null(equal_var)) {
-      equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-        f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
+      # Both samples constant: 0 / 0 = NaN, but the variances ARE equal (0)
+      equal_var <- is.nan(f_ratio) ||
+        (f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
+          f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1))
     }
     if (equal_var) {
       case <- "pooled"
@@ -481,8 +483,9 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
   if (!is.null(sigma)) {
     if (sigma <= 0) stop("sigma must be > 0")
   } else {
-    if (is.null(s) || s <= 0) stop("Provide positive s/s_sq or sigma/sigma_sq")
+    # n first: a single observation has sd(x) = NA
     if (n < 2) stop("n must be >= 2 when sigma is unknown")
+    if (is.null(s) || s <= 0) stop("Provide positive s/s_sq or sigma/sigma_sq")
   }
 
   # ---- [2. CORE MATH - EDIT HERE] ----
