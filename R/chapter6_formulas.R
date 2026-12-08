@@ -127,8 +127,10 @@
   } else {
     f_ratio <- s1_sq / s2_sq
     if (is.null(equal_var)) {
-      equal_var <- f_ratio >= qf(alpha / 2, n1 - 1, n2 - 1) &&
-        f_ratio <= qf(1 - alpha / 2, n1 - 1, n2 - 1)
+      # Both samples constant: 0 / 0 = NaN, but the variances ARE equal (0)
+      f_lo <- qf(alpha / 2, n1 - 1, n2 - 1)
+      f_hi <- qf(1 - alpha / 2, n1 - 1, n2 - 1)
+      equal_var <- is.nan(f_ratio) || (f_ratio >= f_lo && f_ratio <= f_hi)
     }
     if (equal_var) {
       case <- "pooled"
@@ -481,8 +483,9 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
   if (!is.null(sigma)) {
     if (sigma <= 0) stop("sigma must be > 0")
   } else {
-    if (is.null(s) || s <= 0) stop("Provide positive s/s_sq or sigma/sigma_sq")
+    # n first: a single observation has sd(x) = NA
     if (n < 2) stop("n must be >= 2 when sigma is unknown")
+    if (is.null(s) || s <= 0) stop("Provide positive s/s_sq or sigma/sigma_sq")
   }
 
   # ---- [2. CORE MATH - EDIT HERE] ----
@@ -642,7 +645,8 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' t.test!).
 #' If equal_var = NULL on small samples, runs preliminary two-sided F test.
 #' Naming: sigma1/sigma2 = pop SD, s1/s2 = sample SD, *_sq = VARIANCE.
-#' Dependencies: none (100% self-contained, even for paired = TRUE).
+#' Dependencies: .pipsa_alpha(), .pipsa_raw(), .pipsa_two_means_se() (the
+#' chapter 6 helpers at the top of the file).
 #'
 #' Do NOT rely on base R's t.test() for the Welch case: it uses (n_i - 1) and
 #' does not subtract 2 from the degrees of freedom.
@@ -658,7 +662,7 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' @param n1 Size of sample 1.
 #' @param n2 Size of sample 2.
 #' @param sigma1 Known population standard deviation of population 1.
-#' @param sigma2 Alias for `sigma_sq` (known population variance).
+#' @param sigma2 Known population standard deviation of population 2.
 #' @param sigma1_sq Known population variance of population 1 (alternative to
 #'   `sigma1`).
 #' @param sigma2_sq Known population variance of population 2 (alternative to
@@ -677,6 +681,8 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
 #'   nearest integer (default `FALSE`).
 #' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
 #'   conf`).
+#' @param mean1 Alias of `xbar1`, as in `pipsa_ht()`.
+#' @param mean2 Alias of `xbar2`, as in `pipsa_ht()`.
 #' @return List($method, $diff, $se, $df, $crit, $margin, $ci, $equal_var,
 #'   $f_ratio).
 #' @examples
@@ -695,9 +701,12 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
                                 sigma1_sq = NULL, sigma2_sq = NULL,
                                 s1 = NULL, s2 = NULL, s1_sq = NULL, s2_sq = NULL,
                                 s_biased = FALSE, equal_var = NULL, paired = FALSE,
-                                round_welch_df = FALSE, conf = NULL) {
+                                round_welch_df = FALSE, conf = NULL,
+                                mean1 = NULL, mean2 = NULL) {
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
   alpha <- .pipsa_alpha(alpha, conf)
+  if (is.null(xbar1)) xbar1 <- mean1
+  if (is.null(xbar2)) xbar2 <- mean2
 
   if (paired) {
     if (is.null(x1) || is.null(x2) || length(x1) != length(x2)) {
@@ -935,7 +944,9 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #' 1-sample aliases supported: x, ni, xbar, n, s, s_sq, sigma, sigma_sq,
 #' p_hat, successes, alternative, conf.
 #' Prints exact AND Moodle 4-decimal truncated values (never rounded).
-#' Dependencies: none (100% self-contained).
+#' Dependencies: .pipsa_alpha(), .pipsa_raw(), .pipsa_tr(), .pipsa_mean_se(),
+#' .pipsa_two_means_se(), .pipsa_pivot() (the chapter 6 helpers at the top of
+#' the file).
 #'
 #' - Decision rule: reject H0 (accept Ha) iff the statistic falls in the
 #' rejection region iff p-value <= alpha. The p-value is the minimum
@@ -979,7 +990,7 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #' @param n1 Size of sample 1.
 #' @param n2 Size of sample 2.
 #' @param sigma1 Known population standard deviation of population 1.
-#' @param sigma2 Alias for `sigma_sq` (known population variance).
+#' @param sigma2 Known population standard deviation of population 2.
 #' @param sigma1_sq Known population variance of population 1 (alternative to
 #'   `sigma1`).
 #' @param sigma2_sq Known population variance of population 2 (alternative to
@@ -1004,6 +1015,8 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #' @param N Population size (for finite population correction, default `Inf`).
 #' @param round_welch_df Logical; round the Welch degrees of freedom to the
 #'   nearest integer (default `FALSE`).
+#' @param xbar1 Sample mean of sample 1, as in `pipsa_ci_diff_means()`.
+#' @param xbar2 Sample mean of sample 2, as in `pipsa_ci_diff_means()`.
 #' @return List($test, $statistic, $df, $critical, $p_value, $min_alpha,
 #'   $reject, $decision, $ci, $one_sided_bound, $equal_var, $f_ratio).
 #' @examples
@@ -1032,7 +1045,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
                      p1 = NULL, p2 = NULL, succ1 = NULL, succ2 = NULL,
                      # Options
                      s_biased = FALSE, equal_var = NULL, paired = FALSE,
-                     exact_binomial = FALSE, N = Inf, round_welch_df = FALSE) {
+                     exact_binomial = FALSE, N = Inf, round_welch_df = FALSE,
+                     xbar1 = NULL, xbar2 = NULL) {
   op <- options(digits = 15) # show exact values in full; restored on exit
   on.exit(options(op), add = TRUE)
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
@@ -1053,6 +1067,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   )
 
   # Map 1-sample aliases to *_1
+  if (is.null(mean1)) mean1 <- xbar1
+  if (is.null(mean2)) mean2 <- xbar2
   if (is.null(x1) && !is.null(x)) x1 <- x
   if (is.null(ni1) && !is.null(ni)) ni1 <- ni
   if (is.null(mean1) && !is.null(xbar)) mean1 <- xbar
@@ -1466,9 +1482,10 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 #'   `"uniform"` with unequal classes.
 #' @param binomial_size Number of trials of the Binomial under H0 (default
 #'   `max(values)`).
-#' @param params Optional named vector of known parameters (`lambda`, `p`, or
-#'   `mean` and `sd`); parameters not given are estimated from the sample and
-#'   counted in `m`.
+#' @param params Optional named vector or list of known parameters (`lambda`,
+#'   `p`, or `mean` and `sd`; `mu` and `sigma` also work); parameters not given
+#'   are estimated from the sample and counted in `m`. Unnamed or unknown names
+#'   are an error.
 #' @param m Number of extra parameters estimated from the sample, added to those
 #'   estimated automatically (default 0).
 #' @param merge_rule How to merge classes with e_i < 5: with the `"smaller"`
@@ -1537,6 +1554,39 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if ((dist == "normal" || (dist == "uniform" && !is.null(breaks))) &&
       (is.null(breaks) || length(breaks) != k + 1 || any(!is.finite(breaks)) || any(diff(breaks) <= 0))) {
       stop(dist, " requires k + 1 strictly increasing finite breaks")
+    }
+    # params must be named: an unnamed or misspelled one would be silently
+    # ignored and estimated from the sample instead (changing m and df)
+    if (!is.null(params)) {
+      params <- unlist(params)
+      p_names <- names(params)
+      if (!is.numeric(params) || is.null(p_names) || any(p_names == "")) {
+        stop(
+          "params must be named, e.g. c(lambda = 2), c(p = 0.3) or ",
+          "c(mean = 50, sd = 10)"
+        )
+      }
+      p_names[p_names == "mu"] <- "mean"
+      p_names[p_names == "sigma"] <- "sd"
+      names(params) <- p_names
+      allowed <- switch(dist,
+        poisson = "lambda",
+        binomial = "p",
+        normal = c("mean", "sd"),
+        uniform = character(0)
+      )
+      unknown <- setdiff(p_names, allowed)
+      if (length(unknown)) {
+        hint <- if (length(allowed)) {
+          paste0(" (use ", paste(allowed, collapse = ", "), ")")
+        } else {
+          " (uniform has no parameters)"
+        }
+        stop(
+          "unknown params for dist = '", dist, "': ",
+          paste(unknown, collapse = ", "), hint
+        )
+      }
     }
   }
 

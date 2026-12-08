@@ -7,7 +7,7 @@ Author: PipsaDevs [aut, cre, cph]
 Maintainer: PipsaDevs <hsmad2022@gmail.com>
 Description: We develop the functions that are in the slides of the teacher and we code them into R so that they're useful to us when doing exercises or exams.
 License: MIT
-Imports:
+Suggests:
     dplyr,
     Ryacas
 Config/roxygen2/version: 8.1.1
