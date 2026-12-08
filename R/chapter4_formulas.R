@@ -38,6 +38,9 @@ pipsa_combination <- function(x, y) {
 #' pipsa_conditional_probability(c(0.1, 0.2, 0.3), c(0.01, 0.02, 0.03))
 #' @export
 pipsa_conditional_probability <- function(x, y) {
+  if (length(x) != length(y)) {
+    stop("x (priors) and y (conditional probabilities) must have the same length")
+  }
   # both x and y will be an array of probabilities, c(a, b, c, ...)
   d <- 0
   for (i in seq_along(x)) {

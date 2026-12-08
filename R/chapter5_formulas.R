@@ -8,14 +8,27 @@
 #'
 #' @param x A vector of points x_i marked as references
 #' @param p The corresponding probabilities to x_i
+#' @param cumulative Logical; if `TRUE`, also add the column `F = cumsum(p)`
+#'   with the distribution function at each x_i (default `FALSE`).
 #' @return A data frame containing the variables
 #' @export
-pipsa_gen_prob_dist <- function(x, p) {
+pipsa_gen_prob_dist <- function(x, p, cumulative = FALSE) {
+  if (length(x) != length(p) || length(x) == 0) {
+    stop("x and p must be non-empty and have the same length")
+  }
+  if (anyNA(x) || anyNA(p) || any(p < 0)) {
+    stop("x and p must not contain NA, and every p must be >= 0")
+  }
+  if (anyDuplicated(x)) {
+    warning("x contains duplicate values; combine their probabilities first")
+  }
   ord <- order(x)
-  data.frame(
+  res <- data.frame(
     x = x[ord],
     p = p[ord]
   )
+  if (cumulative) res$F <- cumsum(res$p)
+  res
 }
 
 #' Discrete distribution function generator
@@ -28,7 +41,8 @@ pipsa_gen_prob_dist <- function(x, p) {
 #' F(+Inf) = 1. In discrete variables endpoints matter: P(a < X <= b) = F(b) - F(a),
 #' whereas P(X = x_i) equals the jump height of F at x_i.
 #'
-#' @param dat The data frame containing the variables x and p
+#' @param dat The data frame containing the variables x and p (in any order
+#'   of x; it is sorted first)
 #' @return The function F(x_i) defined above
 #' @examples
 #' x <- 0:2
@@ -37,6 +51,7 @@ pipsa_gen_prob_dist <- function(x, p) {
 #' F(1) # 0.75
 #' @export
 pipsa_discrete_dist_fn_gen <- function(dat) {
+  dat <- dat[order(dat$x), ]
   cump <- c(0, cumsum(dat$p))
   function(q) {
     cump[findInterval(q, dat$x) + 1]
