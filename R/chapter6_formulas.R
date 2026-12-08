@@ -1466,9 +1466,10 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 #'   `"uniform"` with unequal classes.
 #' @param binomial_size Number of trials of the Binomial under H0 (default
 #'   `max(values)`).
-#' @param params Optional named vector of known parameters (`lambda`, `p`, or
-#'   `mean` and `sd`); parameters not given are estimated from the sample and
-#'   counted in `m`.
+#' @param params Optional named vector or list of known parameters (`lambda`,
+#'   `p`, or `mean` and `sd`; `mu` and `sigma` also work); parameters not given
+#'   are estimated from the sample and counted in `m`. Unnamed or unknown names
+#'   are an error.
 #' @param m Number of extra parameters estimated from the sample, added to those
 #'   estimated automatically (default 0).
 #' @param merge_rule How to merge classes with e_i < 5: with the `"smaller"`
@@ -1537,6 +1538,32 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if ((dist == "normal" || (dist == "uniform" && !is.null(breaks))) &&
       (is.null(breaks) || length(breaks) != k + 1 || any(!is.finite(breaks)) || any(diff(breaks) <= 0))) {
       stop(dist, " requires k + 1 strictly increasing finite breaks")
+    }
+    # params must be named: an unnamed or misspelled one would be silently
+    # ignored and estimated from the sample instead (changing m and df)
+    if (!is.null(params)) {
+      params <- unlist(params)
+      p_names <- names(params)
+      if (!is.numeric(params) || is.null(p_names) || any(p_names == "")) {
+        stop("params must be named, e.g. c(lambda = 2), c(p = 0.3) or c(mean = 50, sd = 10)")
+      }
+      p_names[p_names == "mu"] <- "mean"
+      p_names[p_names == "sigma"] <- "sd"
+      names(params) <- p_names
+      allowed <- switch(dist,
+        poisson = "lambda",
+        binomial = "p",
+        normal = c("mean", "sd"),
+        uniform = character(0)
+      )
+      unknown <- setdiff(p_names, allowed)
+      if (length(unknown)) {
+        stop(
+          "unknown params for dist = '", dist, "': ", paste(unknown, collapse = ", "),
+          if (length(allowed)) paste0(" (use ", paste(allowed, collapse = ", "), ")") else
+            " (uniform has no parameters)"
+        )
+      }
     }
   }
 
