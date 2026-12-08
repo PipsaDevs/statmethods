@@ -325,6 +325,9 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
   }
   if (!is.null(x)) {
     if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
+    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
+      stop("ni must be non-negative integers with the same length as x")
+    }
     raw <- if (!is.null(ni)) rep(x, ni) else x
     xbar <- mean(raw)
     s <- sd(raw)
@@ -405,6 +408,9 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
   }
   if (!is.null(x)) {
     if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
+    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
+      stop("ni must be non-negative integers with the same length as x")
+    }
     raw <- if (!is.null(ni)) rep(x, ni) else x
     s_sq <- var(raw)
     n <- length(raw)
@@ -499,6 +505,9 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
   }
   if (!is.null(x)) {
     if (anyNA(x) || !all(is.finite(x))) stop("x must be finite numeric with no NA")
+    if (!is.null(ni) && (length(ni) != length(x) || anyNA(ni) || any(ni < 0) || any(ni != round(ni)))) {
+      stop("ni must be non-negative integers with the same length as x")
+    }
     raw <- if (!is.null(ni)) rep(x, ni) else x
     lambda_hat <- mean(raw)
     n <- length(raw)
@@ -597,6 +606,9 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
   } else {
     if (!is.null(x1)) {
       if (anyNA(x1) || !all(is.finite(x1))) stop("x1 must be finite numeric with no NA")
+      if (!is.null(ni1) && (length(ni1) != length(x1) || anyNA(ni1) || any(ni1 < 0) || any(ni1 != round(ni1)))) {
+        stop("ni1 must be non-negative integers with the same length as x1")
+      }
       raw1 <- if (!is.null(ni1)) rep(x1, ni1) else x1
       xbar1 <- mean(raw1)
       s1 <- sd(raw1)
@@ -604,6 +616,9 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
     }
     if (!is.null(x2)) {
       if (anyNA(x2) || !all(is.finite(x2))) stop("x2 must be finite numeric with no NA")
+      if (!is.null(ni2) && (length(ni2) != length(x2) || anyNA(ni2) || any(ni2 < 0) || any(ni2 != round(ni2)))) {
+        stop("ni2 must be non-negative integers with the same length as x2")
+      }
       raw2 <- if (!is.null(ni2)) rep(x2, ni2) else x2
       xbar2 <- mean(raw2)
       s2 <- sd(raw2)
