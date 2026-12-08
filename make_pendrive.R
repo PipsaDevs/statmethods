@@ -1,7 +1,8 @@
 # ==============================================================================
 # Script: make_pendrive.R
-# Purpose: Automatically builds all exam deliverables (.zip, .tar.gz, docs, fallback)
-#          and organizes them into a single 'pendrive_ready' folder.
+# Purpose: Automatically builds all exam deliverables (.zip, .tar.gz, docs, fallback,
+#          copy-paste chapter files) and organizes them into a single
+#          'pendrive_ready' folder.
 # ==============================================================================
 
 cat("\n========================================================\n")
@@ -9,7 +10,7 @@ cat(" Starting Automated USB Pendrive Build for statmethods\n")
 cat("========================================================\n\n")
 
 # --- Step 1: Ensure DESCRIPTION has a valid email (Required by R CMD build) ---
-cat("[1/7] Checking DESCRIPTION file...\n")
+cat("[1/8] Checking DESCRIPTION file...\n")
 desc_file <- "DESCRIPTION"
 if (file.exists(desc_file)) {
   desc_lines <- readLines(desc_file, warn = FALSE)
@@ -31,11 +32,11 @@ if (file.exists(desc_file)) {
 }
 
 # --- Step 2: Regenerate roxygen2 documentation & NAMESPACE ---
-cat("[2/7] Updating documentation and NAMESPACE with roxygen2...\n")
+cat("[2/8] Updating documentation and NAMESPACE with roxygen2...\n")
 roxygen2::roxygenise(".")
 
 # --- Step 3: Create clean output directory ---
-cat("[3/7] Setting up 'pendrive_ready' output folder...\n")
+cat("[3/8] Setting up 'pendrive_ready' output folder...\n")
 out_dir <- "pendrive_ready"
 if (dir.exists(out_dir)) {
   unlink(out_dir, recursive = TRUE)
@@ -43,7 +44,7 @@ if (dir.exists(out_dir)) {
 dir.create(out_dir, showWarnings = FALSE)
 
 # --- Step 4: Build universal source package (.tar.gz) using base R ---
-cat("[4/7] Building source package (.tar.gz)...\n")
+cat("[4/8] Building source package (.tar.gz)...\n")
 # Clear any existing tarballs in the working directory first
 old_tars <- list.files(".", pattern = "^statmethods_.*\\.tar\\.gz$", full.names = TRUE)
 if (length(old_tars) > 0) unlink(old_tars)
@@ -65,7 +66,7 @@ unlink(tar_built[1])
 cat(paste0("      Created: ", basename(tar_pkg), "\n"))
 
 # --- Step 5: Build Windows binary package (.zip) ---
-cat("[5/7] Building Windows binary package (.zip)...\n")
+cat("[5/8] Building Windows binary package (.zip)...\n")
 temp_lib <- file.path(tempdir(), "pkg_build_temp")
 if (dir.exists(temp_lib)) unlink(temp_lib, recursive = TRUE)
 dir.create(temp_lib, showWarnings = FALSE)
@@ -79,7 +80,7 @@ unlink(temp_lib, recursive = TRUE)
 cat(paste0("      Created: ", zip_name, "\n"))
 
 # --- Step 6: Generate standalone offline HTML documentation ---
-cat("[6/7] Generating offline HTML documentation & cheat sheet...\n")
+cat("[6/8] Generating offline HTML documentation & cheat sheet...\n")
 rd_files <- sort(list.files("man", full.names = TRUE, pattern = "\\.Rd$"))
 temp_html_dir <- file.path(tempdir(), "rd_html_temp")
 if (dir.exists(temp_html_dir)) unlink(temp_html_dir, recursive = TRUE)
@@ -253,7 +254,7 @@ writeLines(html_out, file.path(out_dir, "documentation.html"))
 cat("      Created: documentation.html (Self-contained offline manual)\n")
 
 # --- Step 7: Copy raw source folder & create enhanced emergency fallback ---
-cat("[7/7] Copying raw scripts and creating emergency fallback...\n")
+cat("[7/8] Copying raw scripts and creating emergency fallback...\n")
 source_copy <- file.path(out_dir, "statmethods_source")
 dir.create(source_copy, showWarnings = FALSE)
 
@@ -322,6 +323,19 @@ cat("========================================================================\n\
 '
 
 writeLines(fallback_code, file.path(out_dir, "load_all_fallback.R"))
+
+# --- Step 8: Build standalone copy-paste files of the chapters ---
+cat("[8/8] Building standalone copy-paste files of the chapters...\n")
+bundle_env <- new.env()
+sys.source("R/bundle.R", envir = bundle_env)
+for (chapters in list(1:3, 4:6)) {
+  paste_file <- sprintf("statmethods_ch%d-%d.R", min(chapters), max(chapters))
+  invisible(utils::capture.output(
+    code <- bundle_env$bundle_chapters(chapters, file.path(out_dir, paste_file))
+  ))
+  n_lines <- length(strsplit(code, "\n", fixed = TRUE)[[1]])
+  cat(paste0("      Created: ", paste_file, " (", n_lines, " lines, works without the package)\n"))
+}
 
 cat("\n========================================================\n")
 cat(" BUILD COMPLETE! Your files are ready in 'pendrive_ready':\n")
