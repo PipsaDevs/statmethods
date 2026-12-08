@@ -765,3 +765,716 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
 
   uniroot(obj, lower = lower + 1e-8, upper = upper_search, tol = 1e-10)$root
 }
+
+
+### CHAPTER 5A: DISCRETE RANDOM VARIABLES & NOTABLE MODELS
+
+#' Discrete distribution
+#'
+#' All-in-one notable discrete distributions (UMA conventions).
+#'
+#' @section Theory & Exam Note:
+#' - "uniform":   a, b (or explicit vector a)
+#' - "bernoulli": p
+#' - "binomial":  n, p
+#' - "geometric": p, max_k (UMA support {1, 2, ...}, E = 1/p, Var = (1-p)/p^2)
+#' - "poisson":   lambda, max_k
+#' Safe for huge n / tiny p (skips table when support > max_table_size).
+#' Tail cutoff is 1e-14 so $metrics has no truncation bias.
+#' Dependencies: none (optional: pipsa_disc_popstats if you want $metrics).
+#'
+#' @param type Parameter `type` (see Details).
+#' @param ... Additional distribution parameters passed by name or position.
+#' @param max_table_size Parameter `max_table_size` (see Details).
+#' @return List($type, $d, $cdf, $prob_interval, $theoretical, $pmf, $metrics).
+#' @examples
+#' d <- pipsa_disc_dist("binomial", n = 10, p = 0.3)
+#' d$cdf(3)
+#' d <- pipsa_disc_dist("geometric", p = 0.25)
+#' d$d(2)
+#' d <- pipsa_disc_dist("uniform", 1, 6)
+#' d$theoretical
+#' @export
+pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
+  # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
+  type <- match.arg(type, c("uniform", "bernoulli", "binomial", "geometric", "poisson"))
+  args <- list(...)
+  nm <- names(args)
+  if (is.null(nm)) nm <- rep("", length(args))
+  pos <- args[nm == ""]
+  pick <- function(name, required = TRUE, default = NULL) {
+    if (!is.null(args[[name]])) {
+      return(args[[name]])
+    }
+    if (length(pos) > 0) {
+      val <- pos[[1]]
+      pos <<- pos[-1]
+      return(val)
+    }
+    if (required) stop("pipsa_disc_dist: missing required argument '", name, "'")
+    default
+  }
+
+  if (type == "uniform") {
+    a <- pick("a")
+    b <- pick("b", required = FALSE, default = NULL)
+    if (is.null(b)) {
+      if (anyDuplicated(a)) stop("uniform support vector 'a' must have unique values")
+    } else if (a != round(a) || b != round(b) || a > b) {
+      stop("uniform requires integers a <= b")
+    }
+  } else if (type == "bernoulli") {
+    p <- pick("p")
+    if (p < 0 || p > 1) stop("p must be in [0, 1]")
+  } else if (type == "binomial") {
+    n <- pick("n")
+    p <- pick("p")
+    if (n < 1 || n != round(n)) stop("n must be a positive integer")
+    if (p < 0 || p > 1) stop("p must be in [0, 1]")
+  } else if (type == "geometric") {
+    p <- pick("p")
+    max_k <- pick("max_k", required = FALSE, default = NULL)
+    if (p <= 0 || p > 1) stop("p must be in (0, 1]")
+  } else {
+    lambda <- pick("lambda")
+    max_k <- pick("max_k", required = FALSE, default = NULL)
+    if (lambda <= 0) stop("lambda must be > 0")
+  }
+
+  # ===================== [2. CORE MATH - EDIT HERE] =============================
+  if (type == "uniform") {
+    xs <- if (is.null(b)) sort(a) else a:b
+    k <- length(xs)
+    d_fn <- function(x) ifelse(x %in% xs, 1 / k, 0)
+    p_fn <- function(q) sapply(q, function(v) mean(xs <= v))
+    mu <- mean(xs)
+    vr <- mean((xs - mu)^2)
+    pmf <- if (k <= max_table_size) data.frame(x = xs, p = rep(1 / k, k)) else NULL
+  } else if (type == "bernoulli") {
+    d_fn <- function(x) ifelse(x == 1, p, ifelse(x == 0, 1 - p, 0))
+    p_fn <- function(q) ifelse(q < 0, 0, ifelse(q < 1, 1 - p, 1))
+    mu <- p
+    vr <- p * (1 - p)
+    pmf <- data.frame(x = 0:1, p = c(1 - p, p))
+  } else if (type == "binomial") {
+    d_fn <- function(x) dbinom(x, n, p)
+    p_fn <- function(q) pbinom(q, n, p)
+    mu <- n * p
+    vr <- n * p * (1 - p)
+    pmf <- if (n + 1 <= max_table_size) data.frame(x = 0:n, p = dbinom(0:n, n, p)) else NULL
+  } else if (type == "geometric") {
+    if (is.null(max_k)) max_k <- if (p == 1) 1 else floor(log(1e-14) / log1p(-p)) + 1
+    d_fn <- function(x) ifelse(x >= 1 & x == round(x), dgeom(x - 1, p), 0)
+    p_fn <- function(q) ifelse(q < 1, 0, pgeom(floor(q) - 1, p))
+    mu <- 1 / p
+    vr <- (1 - p) / p^2
+    pmf <- if (max_k <= max_table_size) data.frame(x = 1:max_k, p = dgeom(0:(max_k - 1), p)) else NULL
+  } else {
+    if (is.null(max_k)) max_k <- qpois(1e-14, lambda, lower.tail = FALSE) + 1
+    d_fn <- function(x) dpois(x, lambda)
+    p_fn <- function(q) ppois(q, lambda)
+    mu <- lambda
+    vr <- lambda
+    pmf <- if (max_k + 1 <= max_table_size) data.frame(x = 0:max_k, p = dpois(0:max_k, lambda)) else NULL
+  }
+
+  prob_int <- function(a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE, eps = 1e-9) {
+    if (a > b || (a == b && (!include_a || !include_b))) {
+      return(0)
+    }
+    up <- if (is.infinite(b) && b > 0) 1 else if (include_b) p_fn(b) else p_fn(b - eps)
+    lo <- if (is.infinite(a) && a < 0) 0 else if (include_a) p_fn(a - eps) else p_fn(a)
+    max(0, up - lo)
+  }
+
+  # ===================== [3. OUTPUT] ============================================
+  has_popstats <- exists("pipsa_discrete_popstats", mode = "function")
+  metrics <- if (!is.null(pmf) && has_popstats) pipsa_discrete_popstats(pmf) else NULL
+
+  list(
+    type = type, d = d_fn, cdf = p_fn, prob_interval = prob_int,
+    theoretical = list(expectedval = mu, variance = vr, std_dev = sqrt(vr)),
+    pmf = pmf, metrics = metrics
+  )
+}
+
+### CHAPTER 5B: CONTINUOUS RANDOM VARIABLES (PIECEWISE & SOLVERS)
+
+#' Continuous integrate
+#'
+#' Safe numerical integration for piecewise densities.
+#'
+#' @section Theory & Exam Note:
+#' Pass interior cut points in breaks (and points near the mass if bounds are
+#' infinite, e.g. breaks = c(40, 60) for N(50, 3) on (-Inf, Inf)).
+#'
+#' @param f Function.
+#' @param a Lower bound or first parameter.
+#' @param b Limits.
+#' @param breaks Optional numeric cut points.
+#' @return Numeric value of integral from a to b.
+#' @examples
+#' pipsa_cont_integrate(f, 0, 2, breaks = 1)
+#' @export
+pipsa_cont_integrate <- function(f, a, b, breaks = NULL) {
+  # ---- [CORE MATH] ----
+  if (a == b) {
+    return(0)
+  }
+  sgn <- if (a > b) -1 else 1
+  lo <- min(a, b)
+  hi <- max(a, b)
+  f_vec <- Vectorize(f)
+  pts <- sort(unique(c(lo, breaks[breaks > lo & breaks < hi], hi)))
+
+  total <- 0
+  for (i in seq_len(length(pts) - 1)) {
+    total <- total + integrate(f_vec, pts[i], pts[i + 1], rel.tol = 1e-10)$value
+  }
+  sgn * total
+}
+
+#' Continuous CDF
+#'
+#' Build continuous CDF F(x) = P(X <= x) from density f(x).
+#'
+#' @section Theory & Exam Note:
+#' Dependencies: pipsa_cont_integrate().
+#'
+#' @param pdf Density function.
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Support bounds.
+#' @param breaks Parameter `breaks` (see Details).
+#' @return Function F(q).
+#' @examples
+#' F_x <- pipsa_cont_cdf(f, lower = 0, upper = 2)
+#' @export
+pipsa_cont_cdf <- function(pdf, lower, upper, breaks = NULL) {
+  # ---- [1. GUARDS] ----
+  stopifnot(exists("pipsa_cont_integrate", mode = "function"))
+  force(pdf)
+  force(lower)
+  force(upper)
+  force(breaks)
+
+  # ---- [2. CORE MATH] ----
+  function(q) {
+    sapply(q, function(x) {
+      if (x <= lower) {
+        return(0)
+      }
+      if (x >= upper) {
+        return(1)
+      }
+      pipsa_cont_integrate(pdf, lower, x, breaks = breaks)
+    })
+  }
+}
+
+#' Continuous PDF from CDF
+#'
+#' Numerical density f(x) = F'(x) when the exam gives F(x).
+#'
+#' @section Theory & Exam Note:
+#' Uses one-sided differences near lower/upper bounds so boundary values are
+#' accurate (not halved). Pass lower/upper whenever support is bounded!
+#'
+#' @param F_cdf CDF function.
+#' @param h Step.
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Support bounds.
+#' @return Function f(x).
+#' @examples
+#' f <- pipsa_cont_pdf_from_cdf(F_x, lower = 0, upper = 1)
+#' @export
+pipsa_cont_pdf_from_cdf <- function(F_cdf, h = 1e-6, lower = -Inf, upper = Inf) {
+  # ---- [1. GUARDS] ----
+  force(F_cdf)
+  force(h)
+  force(lower)
+  force(upper)
+
+  # ---- [2. CORE MATH] ----
+  function(x) {
+    sapply(x, function(xx) {
+      if (xx < lower || xx > upper) {
+        0
+      } else if (xx - h < lower) {
+        (F_cdf(xx + h) - F_cdf(xx)) / h
+      } else if (xx + h > upper) {
+        (F_cdf(xx) - F_cdf(xx - h)) / h
+      } else {
+        (F_cdf(xx + h) - F_cdf(xx - h)) / (2 * h)
+      }
+    })
+  }
+}
+
+#' Continuous probability
+#'
+#' Compute P(a <= X <= b) from continuous CDF F(x).
+#'
+#' @param cdf Function.
+#' @param a Lower bound or first parameter.
+#' @param b Upper bound or second parameter.
+#' @return Numeric probability in [0, 1].
+#' @examples
+#' pipsa_cont_prob(F_x, 0.5, 1.5)
+#' pipsa_cont_prob(F_x, 1.5, Inf)
+#' @export
+pipsa_cont_prob <- function(cdf, a = -Inf, b = Inf) {
+  # ---- [1. GUARDS] ----
+  if (a > b) stop("Lower bound 'a' must be <= upper bound 'b'")
+
+  # ---- [2. CORE MATH] ----
+  if (a == b) {
+    return(0)
+  }
+  vb <- if (is.infinite(b) && b > 0) 1 else cdf(b)
+  va <- if (is.infinite(a) && a < 0) 0 else cdf(a)
+  max(0, vb - va)
+}
+
+#' Continuous conditional probability
+#'
+#' ANY continuous conditional prob P(ev_a <= X <= ev_b | cond_a <= X <= cond_b).
+#'
+#' @section Theory & Exam Note:
+#' P(E | C) = P(E n C) / P(C), where E n C = [max(ev_a, cond_a), min(ev_b, cond_b)].
+#' Dependencies: none (self-contained).
+#'
+#' @param cdf Parameter `cdf` (see Details).
+#' @param ev_a Parameter `ev_a` (see Details).
+#' @param ev_b Event interval.
+#' @param cond_a Parameter `cond_a` (see Details).
+#' @param cond_b Condition interval.
+#' @return Numeric conditional probability.
+#' @examples
+#' pipsa_cont_cond_prob(F_x, -Inf, 1, 0.5, Inf) # P(X <= 1 | X >= 0.5)
+#' pipsa_cont_cond_prob(F_x, -Inf, Me, -Inf, mu) # P(X <= Me | X <= mu)
+#' @export
+pipsa_cont_cond_prob <- function(cdf, ev_a = -Inf, ev_b = Inf,
+                                 cond_a = -Inf, cond_b = Inf) {
+  # ---- [1. GUARDS] ----
+  if (ev_a > ev_b) stop("ev_a must be <= ev_b")
+  if (cond_a > cond_b) stop("cond_a must be <= cond_b")
+
+  # ---- [2. CORE MATH] ----
+  prob_span <- function(lo, hi) {
+    if (lo >= hi) {
+      return(0)
+    }
+    vb <- if (is.infinite(hi) && hi > 0) 1 else cdf(hi)
+    va <- if (is.infinite(lo) && lo < 0) 0 else cdf(lo)
+    max(0, vb - va)
+  }
+
+  p_cond <- prob_span(cond_a, cond_b)
+  if (p_cond <= 0) {
+    return(NA_real_)
+  }
+  p_inter <- prob_span(max(ev_a, cond_a), min(ev_b, cond_b))
+  p_inter / p_cond
+}
+
+#' Continuous quantile
+#'
+#' Find quantile x with F(x) = p (median p = 0.5, Q1 = 0.25, P85 = 0.85).
+#'
+#' @param cdf Function.
+#' @param p Probability or quantile order in [0, 1].
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Support bounds.
+#' @return Numeric quantile x.
+#' @examples
+#' pipsa_cont_quantile(F_x, 0.50, 0, 2)
+#' @export
+pipsa_cont_quantile <- function(cdf, p, lower, upper) {
+  # ---- [1. GUARDS] ----
+  if (p <= 0 || p >= 1) stop("p must be strictly between 0 and 1")
+
+  # ---- [2. CORE MATH] ----
+  lo <- lower
+  hi <- upper
+  if (is.infinite(lo)) {
+    lo <- -1
+    while (cdf(lo) > p && abs(lo) < 1e6) lo <- lo * 2
+  }
+  if (is.infinite(hi)) {
+    hi <- 1
+    while (cdf(hi) < p && abs(hi) < 1e6) hi <- hi * 2
+  }
+  uniroot(function(x) cdf(x) - p, lower = lo, upper = hi, tol = 1e-10)$root
+}
+
+#' Continuous population statistics
+#'
+#' Complete stats for a continuous PDF f(x) on [lower, upper].
+#'
+#' @section Theory & Exam Note:
+#' Checks that integral(pdf) == 1 and warns if not (catches missing k or mass
+#' far from 0 on infinite bounds). Pass breaks near the mass if bounds are Inf.
+#' Dependencies: pipsa_cont_integrate(), pipsa_cont_cdf(), pipsa_cont_quantile().
+#'
+#' @param pdf Function.
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Parameter `upper` (see Details).
+#' @param breaks Optional interior cut points.
+#' @return 1-row data.frame (expectedval, variance, std_dev, median, q1, q3, iqr, mode, skewness, kurtosis).
+#' @examples
+#' pipsa_cont_popstats(f, lower = 0, upper = 2)
+#' pipsa_cont_popstats(f_piecewise, lower = 0, upper = 5 / 3, breaks = 1)
+#' @export
+pipsa_cont_popstats <- function(pdf, lower, upper, breaks = NULL) {
+  # ---- [1. GUARDS] ----
+  stopifnot(exists("pipsa_cont_integrate", mode = "function"))
+  stopifnot(exists("pipsa_cont_cdf", mode = "function"))
+  stopifnot(exists("pipsa_cont_quantile", mode = "function"))
+
+  f_vec <- Vectorize(pdf)
+  tot <- pipsa_cont_integrate(f_vec, lower, upper, breaks)
+  if (abs(tot - 1) > 1e-6) {
+    warning(
+      "pdf integrates to ", tot,
+      " (not 1): check constant k/limits; for infinite bounds pass breaks near the mass"
+    )
+  }
+  if (tot < 1e-6) {
+    return(data.frame(
+      expectedval = NA_real_, variance = NA_real_, std_dev = NA_real_,
+      median = NA_real_, q1 = NA_real_, q3 = NA_real_, iqr = NA_real_,
+      mode = NA_real_, skewness = NA_real_, kurtosis = NA_real_
+    ))
+  }
+
+  # ---- [2. CORE MATH - EDIT HERE] ----
+  mu <- pipsa_cont_integrate(function(x) x * f_vec(x), lower, upper, breaks)
+  ex2 <- pipsa_cont_integrate(function(x) x^2 * f_vec(x), lower, upper, breaks)
+  v <- ex2 - mu^2
+  s <- sqrt(max(0, v))
+  m3 <- pipsa_cont_integrate(function(x) (x - mu)^3 * f_vec(x), lower, upper, breaks)
+  m4 <- pipsa_cont_integrate(function(x) (x - mu)^4 * f_vec(x), lower, upper, breaks)
+
+  F_cdf <- pipsa_cont_cdf(f_vec, lower, upper, breaks)
+  q1 <- pipsa_cont_quantile(F_cdf, 0.25, lower, upper)
+  med <- pipsa_cont_quantile(F_cdf, 0.50, lower, upper)
+  q3 <- pipsa_cont_quantile(F_cdf, 0.75, lower, upper)
+
+  if (is.finite(lower) && is.finite(upper)) {
+    grid <- seq(lower, upper, length.out = 2001)
+    vals <- f_vec(grid)
+    i_max <- which.max(vals)
+    lo_m <- grid[max(1, i_max - 2)]
+    hi_m <- grid[min(length(grid), i_max + 2)]
+    opt <- optimize(f_vec, c(lo_m, hi_m), maximum = TRUE, tol = 1e-10)
+    mode_val <- if (vals[i_max] >= opt$objective) grid[i_max] else opt$maximum
+  } else {
+    mode_val <- NA_real_
+  }
+
+  # ---- [3. OUTPUT] ----
+  data.frame(
+    expectedval = mu, variance = v, std_dev = s,
+    median = med, q1 = q1, q3 = q3, iqr = q3 - q1, mode = mode_val,
+    skewness = if (v > 0) m3 / s^3 else NA_real_,
+    kurtosis = if (v > 0) m4 / s^4 - 3 else NA_real_
+  )
+}
+
+#' Find k scale
+#'
+#' Find constant k such that f(x) = k * g(x) integrates to 1.
+#'
+#' @section Theory & Exam Note:
+#' Dependencies: pipsa_cont_integrate().
+#'
+#' @param g Unnormalized density.
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Parameter `upper` (see Details).
+#' @param breaks Parameter `breaks` (see Details).
+#' @return Numeric constant k.
+#' @examples
+#' k <- pipsa_find_k_scale(function(x) x^2, 0, 2) # 3/8 = 0.375
+#' @export
+pipsa_find_k_scale <- function(g, lower, upper, breaks = NULL) {
+  # ---- [1. GUARDS] ----
+  stopifnot(exists("pipsa_cont_integrate", mode = "function"))
+
+  # ---- [2. CORE MATH] ----
+  area <- pipsa_cont_integrate(g, lower, upper, breaks)
+  if (area <= 0) stop("Integral of g(x) is <= 0; cannot normalize")
+  1 / area
+}
+
+#' Find c for probability
+#'
+#' Find c such that P(a <= X <= c) = target_prob (no manual polyroot).
+#'
+#' @section Theory & Exam Note:
+#' Dependencies: pipsa_cont_quantile().
+#'
+#' @param cdf Parameter `cdf` (see Details).
+#' @param a Start.
+#' @param target_prob Parameter `target_prob` (see Details).
+#' @param lower Parameter `lower` (see Details).
+#' @param upper Parameter `upper` (see Details).
+#' @return Numeric threshold c.
+#' @examples
+#' pipsa_find_c_for_prob(F_x, a = 0.75, target_prob = 0.5, lower = 0, upper = 3)
+#' @export
+pipsa_find_c_for_prob <- function(cdf, a, target_prob, lower, upper) {
+  # ---- [1. GUARDS] ----
+  stopifnot(exists("pipsa_cont_quantile", mode = "function"))
+  target_F <- cdf(a) + target_prob
+  if (target_F < -1e-9 || target_F > 1 + 1e-9) stop("target_prob is unreachable starting from a")
+
+  # ---- [2. CORE MATH] ----
+  target_F <- min(1 - 1e-12, max(1e-12, target_F))
+  pipsa_cont_quantile(cdf, target_F, max(lower, a), upper)
+}
+
+### CHAPTER 5C: NORMAL, CLT & DISCRETE APPROXIMATIONS
+
+#' Normal probability
+#'
+#' Compute P(a <= X <= b) for X ~ N(mu, sigma).
+#'
+#' @param mu Mean.
+#' @param sigma > 0, SD.
+#' @param a Lower bound or first parameter.
+#' @param b Upper bound or second parameter.
+#' @return Numeric probability.
+#' @examples
+#' pipsa_normal_prob(60, 10, a = 39, b = 80)
+#' @export
+pipsa_normal_prob <- function(mu, sigma, a = -Inf, b = Inf) {
+  # ---- [1. GUARDS] ----
+  if (sigma <= 0) stop("sigma must be > 0")
+  if (a > b) stop("Lower bound 'a' must be <= upper bound 'b'")
+
+  # ---- [2. CORE MATH] ----
+  pnorm(b, mu, sigma) - pnorm(a, mu, sigma)
+}
+
+#' Normal find sigma
+#'
+#' Find sigma knowing mu and symmetric interval [a, b] holding central_prob.
+#'
+#' @param mu Parameter `mu` (see Details).
+#' @param a Lower bound or first parameter.
+#' @param b Symmetric around mu.
+#' @param central_prob Parameter `central_prob` (see Details).
+#' @return Numeric sigma (SD).
+#' @examples
+#' pipsa_normal_find_sigma(mu = 110, a = 85, b = 135, central_prob = 0.99)
+#' @export
+pipsa_normal_find_sigma <- function(mu, a, b, central_prob) {
+  # ---- [1. GUARDS] ----
+  if (central_prob <= 0 || central_prob >= 1) stop("central_prob must be in (0, 1)")
+  if (a >= b) stop("a must be < b")
+  if (abs((a + b) / 2 - mu) > 1e-6) stop("Interval [a, b] must be symmetric around mu")
+
+  # ---- [2. CORE MATH] ----
+  z <- qnorm((1 + central_prob) / 2)
+  (b - mu) / z
+}
+
+#' Normal find params
+#'
+#' Deduce BOTH (mu, sigma) from any two percentiles P(X<=x1)=p1, P(X<=x2)=p2.
+#'
+#' @section Theory & Exam Note:
+#' z1 = (x1 - mu)/sigma, z2 = (x2 - mu)/sigma -> sigma = (x2 - x1)/(z2 - z1).
+#'
+#' @param x1 Parameter `x1` (see Details).
+#' @param p1 Parameter `p1` (see Details).
+#' @param x2 Parameter `x2` (see Details).
+#' @param p2 With x1 != x2 and p1, p2 in (0, 1.
+#' @return Named vector c(mu = ..., sigma = ...).
+#' @examples
+#' pipsa_normal_find_params(x1 = 26.5667, p1 = 0.25, x2 = 41.094, p2 = 0.85)
+#' @export
+pipsa_normal_find_params <- function(x1, p1, x2, p2) {
+  # ---- [1. GUARDS] ----
+  if (p1 <= 0 || p1 >= 1 || p2 <= 0 || p2 >= 1 || p1 == p2) {
+    stop("p1 and p2 must be distinct probabilities in (0, 1)")
+  }
+
+  # ---- [2. CORE MATH] ----
+  z1 <- qnorm(p1)
+  z2 <- qnorm(p2)
+  sigma <- (x2 - x1) / (z2 - z1)
+  if (sigma <= 0) stop("Inconsistent percentiles: implied sigma <= 0")
+  mu <- x1 - z1 * sigma
+
+  # ---- [3. OUTPUT] ----
+  c(mu = mu, sigma = sigma)
+}
+
+#' CLT probability
+#'
+#' Central Limit Theorem for Sn = sum(X_i) or Xbar = mean(X_i).
+#'
+#' @section Theory & Exam Note:
+#' Sum:  Sn   ~ N(n * mu, sigma * sqrt(n)).
+#' Mean: Xbar ~ N(mu, sigma / sqrt(n)).
+#'
+#' @param mu Parameter `mu` (see Details).
+#' @param sigma > 0.
+#' @param n >= 1.
+#' @param mode "sum" or "mean".
+#' @param a Lower bound or first parameter.
+#' @param b Upper bound or second parameter.
+#' @return List($mean, $sd, $prob).
+#' @examples
+#' pipsa_clt_prob(1.2, sqrt(0.4), n = 10, mode = "sum", a = 10, b = Inf)
+#' @export
+pipsa_clt_prob <- function(mu, sigma, n, mode = c("sum", "mean"), a = -Inf, b = Inf) {
+  # ---- [1. GUARDS] ----
+  mode <- match.arg(mode)
+  if (sigma <= 0 || n < 1) stop("sigma must be > 0 and n >= 1")
+  if (a > b) stop("a must be <= b")
+
+  # ---- [2. CORE MATH] ----
+  m <- if (mode == "sum") n * mu else mu
+  s <- if (mode == "sum") sigma * sqrt(n) else sigma / sqrt(n)
+  prob <- pnorm(b, m, s) - pnorm(a, m, s)
+
+  # ---- [3. OUTPUT] ----
+  list(mean = m, sd = s, prob = prob)
+}
+
+#' Approx binomial
+#'
+#' Compare Exact Binomial vs Poisson / Normal (+ continuity correction).
+#'
+#' @section Theory & Exam Note:
+#' n > 30 & (np < 5 or nq < 5) -> Poisson; n > 30 & np >= 5 & nq >= 5 -> Normal + CC.
+#'
+#' @param n Sample size (positive integer).
+#' @param p Probability or quantile order in [0, 1].
+#' @param a Lower bound or first parameter.
+#' @param b Upper bound or second parameter.
+#' @param include_a Parameter `include_a` (see Details).
+#' @param include_b Parameter `include_b` (see Details).
+#' @return List($recommended, $approx, $exact, $normal_cc, $err_normal_cc, $poisson, $err_poisson).
+#' @examples
+#' pipsa_approx_binomial(200, 0.01, a = 5, b = Inf, include_a = FALSE)
+#' pipsa_approx_binomial(200, 0.10, a = 5, b = Inf, include_a = FALSE)
+#' @export
+pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_b = TRUE) {
+  # ---- [1. GUARDS] ----
+  if (n < 1 || n != round(n)) stop("n must be a positive integer")
+  if (p < 0 || p > 1) stop("p must be in [0, 1]")
+
+  # ---- [2. CORE MATH - EDIT HERE] ----
+  q <- 1 - p
+  lo_int <- if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1
+  hi_int <- if (is.infinite(b)) n else if (include_b) floor(b) else ceiling(b) - 1
+
+  # Exact Binomial
+  if (lo_int > hi_int) {
+    exact <- 0
+  } else {
+    cdf_hi <- pbinom(hi_int, n, p)
+    cdf_lo <- if (lo_int > 0) pbinom(lo_int - 1, n, p) else 0
+    exact <- cdf_hi - cdf_lo
+  }
+
+  # Normal with continuity correction (+- 0.5)
+  if (lo_int > hi_int) {
+    norm_cc <- 0
+  } else {
+    cc_a <- if (is.infinite(a)) -Inf else lo_int - 0.5
+    cc_b <- if (is.infinite(b)) Inf else hi_int + 0.5
+    mu <- n * p
+    sd_n <- sqrt(n * p * q)
+    norm_cc <- if (sd_n > 0) pnorm(cc_b, mu, sd_n) - pnorm(cc_a, mu, sd_n) else exact
+  }
+
+  # Poisson approximation (n > 30 and np < 5 or nq < 5)
+  pois_val <- NA_real_
+  if (n > 30 && n * p < 5) {
+    if (lo_int > hi_int) {
+      pois_val <- 0
+    } else {
+      p_hi <- ppois(hi_int, n * p)
+      p_lo <- if (lo_int > 0) ppois(lo_int - 1, n * p) else 0
+      pois_val <- p_hi - p_lo
+    }
+  } else if (n > 30 && n * q < 5) {
+    if (lo_int > hi_int) {
+      pois_val <- 0
+    } else {
+      y_lo <- n - hi_int
+      y_hi <- n - lo_int
+      p_hi <- ppois(y_hi, n * q)
+      p_lo <- if (y_lo > 0) ppois(y_lo - 1, n * q) else 0
+      pois_val <- p_hi - p_lo
+    }
+  }
+
+  # ---- [3. OUTPUT] ----
+  if (n > 30 && n * p >= 5 && n * q >= 5) {
+    rec <- "Normal (with continuity correction)"
+    approx_val <- norm_cc
+  } else if (n > 30 && (n * p < 5 || n * q < 5)) {
+    rec <- "Poisson"
+    approx_val <- pois_val
+  } else {
+    rec <- "Exact Binomial (n <= 30)"
+    approx_val <- exact
+  }
+
+  list(
+    recommended = rec, approx = approx_val, exact = exact,
+    normal_cc = norm_cc, err_normal_cc = exact - norm_cc,
+    poisson = pois_val, err_poisson = if (is.na(pois_val)) NA_real_ else exact - pois_val
+  )
+}
+
+#' Approx poisson
+#'
+#' Compare Exact Poisson vs Normal N(lambda, sqrt(lambda)) + CC.
+#'
+#' @section Theory & Exam Note:
+#' Valid when lambda > 10. Uses continuity correction +- 0.5 on integer bounds.
+#'
+#' @param lambda > 0.
+#' @param a Lower bound or first parameter.
+#' @param b Upper bound or second parameter.
+#' @param include_a Parameter `include_a` (see Details).
+#' @param include_b Parameter `include_b` (see Details).
+#' @return List($recommended, $valid_normal, $approx, $exact, $normal_cc, $error).
+#' @examples
+#' pipsa_approx_poisson(400, a = 450, b = Inf, include_a = TRUE)
+#' @export
+pipsa_approx_poisson <- function(lambda, a = 0, b = Inf, include_a = TRUE, include_b = TRUE) {
+  # ---- [1. GUARDS] ----
+  if (lambda <= 0) stop("lambda must be > 0")
+
+  # ---- [2. CORE MATH - EDIT HERE] ----
+  lo_int <- if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1
+  hi_int <- if (is.infinite(b)) Inf else if (include_b) floor(b) else ceiling(b) - 1
+
+  if (lo_int > hi_int) {
+    exact <- 0
+    norm_cc <- 0
+  } else {
+    cdf_hi <- if (is.infinite(hi_int)) 1 else ppois(hi_int, lambda)
+    cdf_lo <- if (lo_int > 0) ppois(lo_int - 1, lambda) else 0
+    exact <- cdf_hi - cdf_lo
+    cc_a <- if (is.infinite(a)) -Inf else lo_int - 0.5
+    cc_b <- if (is.infinite(b)) Inf else hi_int + 0.5
+    norm_cc <- pnorm(cc_b, lambda, sqrt(lambda)) - pnorm(cc_a, lambda, sqrt(lambda))
+  }
+
+  # ---- [3. OUTPUT] ----
+  valid <- lambda > 10
+  rec <- if (valid) "Normal (with continuity correction)" else "Exact Poisson (lambda <= 10)"
+  list(
+    recommended = rec, valid_normal = valid,
+    approx = if (valid) norm_cc else exact,
+    exact = exact, normal_cc = norm_cc, error = exact - norm_cc
+  )
+}
