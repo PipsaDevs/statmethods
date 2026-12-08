@@ -1,14 +1,24 @@
 # MAKE SURE YOU HAVE BOTH OF THESE PACKAGES INSTALLED!
-library(Ryacas)
-library(dplyr)
+# (Ryacas and dplyr. They are in Imports in DESCRIPTION, so installing
+# statmethods installs them too. Ryacas is called as Ryacas:: so this file
+# also works when you just source() it or copy-paste it.)
 
 # Teach Ryacas how to handle the e^(-x^2) integral.
-yac_silent("Integrate(x) x;")
-yac_silent("10 # AntiDeriv(_x, Exp(-(_x)^2)) <-- (Sqrt(Pi) / 2) * Erf(x);")
-yac_silent("10 # Erf(0) <-- 0;")
-yac_silent("10 # Erf(Infinity) <-- 1;")
-yac_silent("10 # Erf(-Infinity) <-- -1;")
-yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
+# This has to run in the R session that integrates, not when the package is
+# installed, and only once: yacas errors if you define the Erf rules twice.
+.pipsa_yacas_setup <- function() {
+  Ryacas::yac_silent("Integrate(x) x;") # loads yacas' integration rules
+  # Already taught in this session? Then don't do it again
+  if (!grepl("Integrate", Ryacas::yac_str("Integrate(x) Exp(-x^2)"))) {
+    return(invisible(NULL))
+  }
+  Ryacas::yac_silent("10 # AntiDeriv(_x, Exp(-(_x)^2)) <-- (Sqrt(Pi) / 2) * Erf(x);")
+  Ryacas::yac_silent("10 # Erf(0) <-- 0;")
+  Ryacas::yac_silent("10 # Erf(Infinity) <-- 1;")
+  Ryacas::yac_silent("10 # Erf(-Infinity) <-- -1;")
+  Ryacas::yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
+  invisible(NULL)
+}
 
 #' Error function
 #'
@@ -63,7 +73,10 @@ Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1 # nolint: object_name_linter.
 #' int_f(2) # (2^2 * 3) / 2 = 6
 #' int_f(1) # sqrt(pi) / 2 * Erf(1) = 0.7468241
 #' }
+#' @importFrom dplyr case_when
 pipsa_integrate <- function(f, var) {
+  .pipsa_yacas_setup()
+
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
   var_name <- as.character(substitute(var))
