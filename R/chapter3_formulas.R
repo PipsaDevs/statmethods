@@ -114,14 +114,27 @@ pipsa_time_series <- function(data_array, initial_year, freq) {
 #' series and itself lagged by n periods.
 #'
 #' @param data Numeric vector of observations.
-#' @param n Integer lag/frequency.
+#' @param n Integer lag/frequency; a vector gives one value per lag.
+#' @param method `"pearson"` (default) correlates the first N - n values with
+#'   the last N - n values; `"acf"` uses R's `acf()` estimate instead.
 #' @return Numeric correlation value, with its sign (a negative value means
-#'   the series moves in the opposite direction n periods later).
+#'   the series moves in the opposite direction n periods later). With several
+#'   lags, a vector named `lag_1`, `lag_2`, ...
 #' @examples
 #' pipsa_auto_correl(c(1, 3, 2, 5, 4, 7, 6, 9), n = 2)
 #' pipsa_auto_correl(c(1, 5, 1, 5, 1, 5, 1, 5), n = 1) # -1
+#' pipsa_auto_correl(c(1, 3, 2, 5, 4, 7, 6, 9), n = 1:3)
 #' @export
-pipsa_auto_correl <- function(data, n) {
+pipsa_auto_correl <- function(data, n, method = c("pearson", "acf")) {
+  method <- match.arg(method)
+  if (length(n) > 1) {
+    res <- sapply(n, function(k) pipsa_auto_correl(data, k, method))
+    names(res) <- paste0("lag_", n)
+    return(res)
+  }
+  if (method == "acf") {
+    return(stats::acf(as.numeric(data), lag.max = n, plot = FALSE)$acf[n + 1])
+  }
   # Remove the last n data points
   xx1 <- head(data, -n)
   # Remove the first n data points

@@ -8,12 +8,23 @@
 #'
 #' @param x A vector of table cell counts.
 #' @param nrows Integer number of rows for the matrix.
+#' @param row_values Optional values of X for the rows (default labels A, B, ...).
+#' @param col_values Optional values of Y for the columns (default labels A, B, ...).
 #' @return An R `table` object.
 #' @examples
 #' pipsa_table_from_vector(c(10, 20, 30, 40), 2)
+#' pipsa_table_from_vector(c(10, 20, 30, 40), 2, row_values = c(0, 1), col_values = c(5, 10))
 #' @export
-pipsa_table_from_vector <- function(x, nrows) {
-  as.table(matrix(x, nrow = nrows, byrow = TRUE))
+pipsa_table_from_vector <- function(x, nrows, row_values = NULL, col_values = NULL) {
+  tbl <- as.table(matrix(x, nrow = nrows, byrow = TRUE))
+  if (!is.null(row_values) || !is.null(col_values)) {
+    dn <- dimnames(tbl)
+    if (!is.null(row_values)) dn[[1]] <- as.character(row_values)
+    if (!is.null(col_values)) dn[[2]] <- as.character(col_values)
+    names(dn) <- c("x", "y")
+    dimnames(tbl) <- dn
+  }
+  tbl
 }
 
 #' Two-Variable Contingency Table
@@ -50,7 +61,7 @@ pipsa_freq_distribution <- function(x, y) {
 #' Expands a contingency table back into
 #' individual observation vectors (x and y).
 #'
-#' @param tbl A contingency table.
+#' @param tbl A contingency table (or a matrix with row and column names).
 #' @return A data.frame with two columns: `x` and `y`.
 #' You can access d$x and d$y for the corresponding vectors
 #' @examples
@@ -58,6 +69,7 @@ pipsa_freq_distribution <- function(x, y) {
 #' pipsa_table_to_vectors(tbl)
 #' @export
 pipsa_table_to_vectors <- function(tbl) {
+  if (!inherits(tbl, "table")) tbl <- as.table(as.matrix(tbl))
   df_freq <- as.data.frame(tbl)
 
   names_tbl <- names(dimnames(tbl))
@@ -112,14 +124,15 @@ pipsa_marginal_y <- function(x, y) {
 #' Checks whether two variables X and Y
 #' are statistically independent (f_ij == f_i * f_j).
 #'
-#' @param x A vector for variable X.
-#' @param y A vector for variable Y.
+#' @param x A vector for variable X, or a contingency table if `y` is omitted.
+#' @param y A vector for variable Y (omit it to pass a table as `x`).
 #' @return Logical `TRUE` if independent, `FALSE` otherwise.
 #' @examples
 #' pipsa_is_independent(c(1, 1, 2, 2), c(3, 4, 3, 4))
+#' pipsa_is_independent(matrix(c(10, 20, 30, 60), nrow = 2)) # TRUE
 #' @export
-pipsa_is_independent <- function(x, y) {
-  tbl <- pipsa_table_from_variables(x, y)
+pipsa_is_independent <- function(x, y = NULL) {
+  tbl <- if (is.null(y)) as.table(as.matrix(x)) else pipsa_table_from_variables(x, y)
   freqs <- prop.table(tbl)
 
   rel_products <- outer(margin.table(freqs, 1), margin.table(freqs, 2), "*")
@@ -134,11 +147,18 @@ pipsa_is_independent <- function(x, y) {
 #'
 #' @param x Numeric vector for X.
 #' @param y Numeric vector for Y.
+#' @param w Optional joint absolute frequencies n_ij of each pair (x_i, y_j).
 #' @return Numeric covariance value.
 #' @examples
 #' pipsa_covariance(c(1, 2, 3), c(2, 4, 6))
+#' pipsa_covariance(c(1, 2, 3), c(2, 4, 6), w = c(2, 1, 1))
 #' @export
-pipsa_covariance <- function(x, y) {
+pipsa_covariance <- function(x, y, w = NULL) {
+  if (!is.null(w)) {
+    mx <- sum(w * x) / sum(w)
+    my <- sum(w * y) / sum(w)
+    return(sum(w * (x - mx) * (y - my)) / sum(w))
+  }
   mean((x - mean(x)) * (y - mean(y)))
 }
 
@@ -261,19 +281,28 @@ pipsa_mom_cent <- function(values, r, s) {
 #'   - "i": Hyperbolic/Inverse (y = 1 / (a + bx))
 #'   - "q": Quadratic (y = ax^2 + bx + c)
 #'   - "t": Trigonometric (y = a * sin(x) + b * cos(x))
-#' @return A named list: Model, mse, VarianceY, R2, Plot, Curve, Predict (function).
+#' @param plot Logical; draw the data and the fitted curve (default `TRUE`).
+#'   With `FALSE`, `Plot` and `Curve` are `NULL`.
+#' @return A named list: Model, mse, VarianceY, R2, Plot, Curve, Predict
+#'   (function), plus the coefficients `a`, `b` and `c` (`NULL` when the model
+#'   has no `c`), `SSE`, `RMSE` and `equation` (coefficients cut to 4
+#'   decimals, as Moodle expects).
 #' @examples
 #' x <- c(1, 2, 3, 4, 5)
 #' y <- c(2, 4, 5, 8, 10)
 #' res <- pipsa_model_func(x, y, fitting = "e")
 #' res$Predict(20)
+#' pipsa_model_func(x, y, fitting = "l", plot = FALSE)$equation
 #' @export
-pipsa_model_func <- function(data_x, data_y, fitting) {
+pipsa_model_func <- function(data_x, data_y, fitting, plot = TRUE) {
   n <- length(data_y)
   err <- data_y
 
-  plot(data_x, data_y, main = paste("Curve Fitting:", toupper(fitting)), pch = 16)
+  if (plot) {
+    plot(data_x, data_y, main = paste("Curve Fitting:", toupper(fitting)), pch = 16)
+  }
   curve_obj <- NULL
+  c <- NULL
   predict_func <- NULL
 
   if (fitting == "l") {
@@ -283,7 +312,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- coef(model)[1]
     b <- coef(model)[2]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (a + b * x),
       from = min(data_x), to = max(data_x), col = "blue", add = TRUE, lwd = 2
     )
@@ -300,7 +329,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- coef(model)[1]
     b <- coef(model)[2]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (a + b * log(x)),
       from = min(data_x), to = max(data_x), col = "orange", add = TRUE, lwd = 2
     )
@@ -319,7 +348,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- exp(coef(model)[1])
     b <- coef(model)[2]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (a * exp(b * x)),
       from = min(data_x), to = max(data_x), col = "green", add = TRUE, lwd = 2
     )
@@ -339,7 +368,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- exp(coef(model)[1])
     b <- coef(model)[2]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (a * x^b),
       from = min(data_x), to = max(data_x), col = "cyan", add = TRUE, lwd = 2
     )
@@ -356,7 +385,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- coef(model)[1]
     b <- coef(model)[2]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (1 / (a + b * x)),
       from = min(data_x), to = max(data_x), col = "red", add = TRUE, lwd = 2
     )
@@ -376,7 +405,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     b <- coef(model)[2]
     a <- coef(model)[3]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (a * (x^2) + (b * x) + c),
       from = min(data_x), to = max(data_x), col = "black", add = TRUE, lwd = 2
     )
@@ -394,7 +423,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     a <- coef(model)[2]
     b <- coef(model)[3]
 
-    curve_obj <- curve(
+    if (plot) curve_obj <- curve(
       (c + a * sin(x) + b * cos(x)),
       from = min(data_x), to = max(data_x), col = "purple", add = TRUE, lwd = 2
     )
@@ -407,7 +436,7 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
   }
 
   # 3. Save the Plot properly using recordPlot()
-  p <- recordPlot()
+  p <- if (plot) recordPlot() else NULL
 
   # Calculation of final variables
   mse <- mean(err^2)
@@ -416,6 +445,17 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
   # Prevent division by zero if all Y values are identical
   r2 <- if (var_y == 0) NA else 1 - (mse / var_y)
 
+  t4 <- function(v) sprintf("%.4f", pipsa_trunc4(unname(v)))
+  equation <- switch(fitting,
+    "l" = paste0("y = ", t4(a), " + (", t4(b), ")*x"),
+    "lo" = paste0("y = ", t4(a), " + (", t4(b), ")*ln(x)"),
+    "e" = paste0("y = ", t4(a), " * e^((", t4(b), ")*x)"),
+    "p" = paste0("y = ", t4(a), " * x^(", t4(b), ")"),
+    "i" = paste0("y = 1 / (", t4(a), " + (", t4(b), ")*x)"),
+    "q" = paste0("y = (", t4(a), ")*x^2 + (", t4(b), ")*x + (", t4(c), ")"),
+    "t" = paste0("y = ", t4(c), " + (", t4(a), ")*sin(x) + (", t4(b), ")*cos(x)")
+  )
+
   result <- list(
     "Model" = model,
     "mse" = mse,
@@ -423,7 +463,13 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
     "R2" = r2,
     "Plot" = p,
     "Curve" = curve_obj,
-    "Predict" = predict_func
+    "Predict" = predict_func,
+    "a" = unname(a),
+    "b" = unname(b),
+    "c" = if (is.null(c)) NULL else unname(c),
+    "SSE" = sum(err^2),
+    "RMSE" = sqrt(mse),
+    "equation" = equation
   )
 
   result
@@ -435,11 +481,17 @@ pipsa_model_func <- function(data_x, data_y, fitting) {
 #'
 #' @param x A vector for variable X
 #' @param y A vector for variable Y
-#' @return The Spearman correlation
+#' @param estimate_only Logical; if `TRUE`, return just the coefficient rho as
+#'   a number instead of the whole test (default `FALSE`).
+#' @return The Spearman correlation test (`htest` object), or just rho
 #' @examples
 #' pipsa_spearman_correlation(c(1, 2, 3), c(4, 5, 6))
+#' pipsa_spearman_correlation(c(1, 2, 3, 4), c(1, 3, 2, 4), estimate_only = TRUE)
 #' @export
-pipsa_spearman_correlation <- function(x, y) {
+pipsa_spearman_correlation <- function(x, y, estimate_only = FALSE) {
+  if (estimate_only) {
+    return(unname(suppressWarnings(cor.test(x, y, method = "spearman"))$estimate))
+  }
   cor.test(x, y, method = "spearman")
 }
 
@@ -482,7 +534,9 @@ pipsa_contingency_coef <- function(tbl) {
 #' @param x Numeric vector for independent variable X.
 #' @param y Numeric vector for independent variable Y.
 #' @param z Numeric vector for dependent variable Z.
-#' @return A named list: Model, SSE, ResidualVariance, R2, Predict (function).
+#' @return A named list: Model, SSE, ResidualVariance, R2, Predict (function),
+#'   plus the coefficients `a0`, `a1`, `a2` of z = a0 + a1*x + a2*y, `MSE`
+#'   (same as `ResidualVariance`), `RMSE` and `equation`.
 #' @examples
 #' x <- c(0, 1, 0, -1, 0, 1, 1, 2)
 #' y <- c(0, 1, 1, 1, 3, 2, 2, 0)
@@ -515,7 +569,16 @@ pipsa_plane_fit <- function(x, y, z) {
     "SSE" = sse,
     "ResidualVariance" = res_var,
     "R2" = r2,
-    "Predict" = predict_func
+    "Predict" = predict_func,
+    "a0" = unname(a),
+    "a1" = unname(b),
+    "a2" = unname(c),
+    "MSE" = res_var,
+    "RMSE" = sqrt(res_var),
+    "equation" = sprintf(
+      "z = %.4f + (%.4f)*x + (%.4f)*y",
+      pipsa_trunc4(unname(a)), pipsa_trunc4(unname(b)), pipsa_trunc4(unname(c))
+    )
   )
   result
 }
@@ -527,9 +590,18 @@ pipsa_plane_fit <- function(x, y, z) {
 #'
 #' @param x Numeric vector for independent variable X.
 #' @param y Numeric vector for dependent variable Y.
-#' @return Returns the results table, the winning model and the models list.
+#' @param x_predict Optional value(s) of X at which to predict Y with the best
+#'   model; the result is printed and returned as `prediction`.
+#' @param plot Logical; draw each fitted model (default `TRUE`).
+#' @return Returns the results table, the winning model and the models list
+#'   (and `prediction` when `x_predict` is given).
+#' @examples
+#' x <- c(1, 2, 3, 4, 5, 6)
+#' y <- c(2.1, 3.9, 8.2, 15.8, 32.5, 63.0)
+#' res <- pipsa_compare_models(x, y, x_predict = 7, plot = FALSE)
+#' res$best_model$equation
 #' @export
-pipsa_compare_models <- function(x, y) {
+pipsa_compare_models <- function(x, y, x_predict = NULL, plot = TRUE) {
   keys <- c("l", "lo", "e", "p", "i", "q", "t")
 
   results <- data.frame(Model = character(), R2 = numeric(), MSE = numeric())
@@ -537,7 +609,7 @@ pipsa_compare_models <- function(x, y) {
   models <- list()
 
   for (k in keys) {
-    fit <- tryCatch(suppressWarnings(pipsa_model_func(x, y, fitting = k)),
+    fit <- tryCatch(suppressWarnings(pipsa_model_func(x, y, fitting = k, plot = plot)),
       error = function(e) NULL
     )
 
@@ -554,6 +626,15 @@ pipsa_compare_models <- function(x, y) {
 
   best_key <- results$Model[1]
   best_model <- models[[best_key]]
+
+  if (!is.null(x_predict)) {
+    prediction <- best_model$Predict(x_predict)
+    cat("Prediction with model", best_key, "at x =", x_predict, ":", prediction, "\n")
+    return(list(
+      table = results, best_model = best_model, models = models,
+      prediction = prediction
+    ))
+  }
 
   list(table = results, best_model = best_model, models = models)
 }
@@ -688,12 +769,28 @@ pipsa_update_regression_remove_point <- function(line_yx, line_xy, var_x, n, pt_
 #'
 #' @param line1 Numeric vector c(A, B, C) for the first line.
 #' @param line2 Numeric vector c(A, B, C) for the second line.
-#' @return A list identifying the correct Y on X line, X on Y line, and the R2.
+#' @return A list identifying the correct Y on X line, X on Y line, and the R2,
+#'   plus the slopes and intercepts of both lines, the means (the point where
+#'   the lines cross) and the correlation coefficient r (with its sign).
+#'   Lines are given and returned as y = intercept + slope * x (Y on X) and
+#'   x = intercept + slope * y (X on Y).
 #' @examples
 #' # line1: 2x - y = -1  |  line2: x - 3y = -2
 #' pipsa_identify_regression_lines(c(2, -1, -1), c(1, -3, -2))
 #' @export
 pipsa_identify_regression_lines <- function(line1, line2) {
+  # Slopes, intercepts, means and r of an identified pair of lines
+  details <- function(yx, xy) {
+    b_yx <- -yx[1] / yx[2]
+    b_xy <- -xy[2] / xy[1]
+    center <- solve(rbind(line1[1:2], line2[1:2]), c(line1[3], line2[3]))
+    list(
+      "Slope_Y_on_X" = b_yx, "Slope_X_on_Y" = b_xy,
+      "Intercept_Y_on_X" = yx[3] / yx[2], "Intercept_X_on_Y" = xy[3] / xy[1],
+      "Mean_X" = center[[1]], "Mean_Y" = center[[2]],
+      "r" = sign(b_yx) * sqrt(b_yx * b_xy)
+    )
+  }
   # Test Case A: Assume Line 1 is Y on X, Line 2 is X on Y
   # Line 1 (Y on X): y = (-A1/B1)*x + (C1/B1) --> Slope = -A1/B1
   b_yx_A <- -line1[1] / line1[2]
@@ -704,12 +801,12 @@ pipsa_identify_regression_lines <- function(line1, line2) {
 
   # If r2 is valid, Case A is correct
   if (r2_A >= 0 && r2_A <= 1) {
-    return(list(
+    return(c(list(
       "Y_on_X_Vector" = line1,
       "X_on_Y_Vector" = line2,
       "R2" = r2_A,
       "Message" = "Line 1 is Y on X. Line 2 is X on Y."
-    ))
+    ), details(line1, line2)))
   }
 
   # Test Case B: Assume Line 2 is Y on X, Line 1 is X on Y
@@ -720,12 +817,12 @@ pipsa_identify_regression_lines <- function(line1, line2) {
 
   # If r2 is valid, Case B is correct
   if (r2_B >= 0 && r2_B <= 1) {
-    return(list(
+    return(c(list(
       "Y_on_X_Vector" = line2,
       "X_on_Y_Vector" = line1,
       "R2" = r2_B,
       "Message" = "Line 2 is Y on X. Line 1 is X on Y."
-    ))
+    ), details(line2, line1)))
   }
 
   # If both fail, the problem data itself is mathematically invalid

@@ -7,12 +7,16 @@
 #' @param x The vector with raw numeric values
 #' @param y The desired quantile(s), either in percentage or in decimal
 #'   format; a vector gives several quantiles at once
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The quantile y of x
 #' @examples
 #' pipsa_quantile(c(1, 1, 2, 5, -54, 9, 67), 0.25)
 #' pipsa_quantile(c(1, 1, 2, 5, -54, 9, 67), c(25, 50, 75))
+#' pipsa_quantile(c(1, 2, 3), 0.5, ni = c(5, 1, 1)) # 1
 #' @export
-pipsa_quantile <- function(x, y) {
+pipsa_quantile <- function(x, y, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   y <- ifelse(y > 1, y / 100, y)
 
   quantile(x, y, type = 2)
@@ -77,12 +81,22 @@ pipsa_absolute_freq <- function(x) table(x)
 #' Computes the mode (most frequent value) of a numeric sample.
 #'
 #' @param x A numeric vector.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @param all Logical; if `TRUE`, return every mode when several values share
+#'   the highest frequency (default `FALSE`: only the smallest one).
 #' @return The mode of the vector provided
 #' @examples
 #' pipsa_stat_mode(c(1, 2, 2, 3, 3, 4))
+#' pipsa_stat_mode(c(1, 2, 2, 3, 3, 4), all = TRUE) # 2 3
+#' pipsa_stat_mode(c(1, 2, 3), ni = c(4, 9, 2)) # 2
 #' @export
-pipsa_stat_mode <- function(x) {
+pipsa_stat_mode <- function(x, ni = NULL, all = FALSE) {
+  if (!is.null(ni)) x <- rep(x, ni)
   tbl <- pipsa_absolute_freq(x)
+  if (all) {
+    return(as.numeric(names(tbl)[tbl == max(tbl)]))
+  }
   as.numeric(names(tbl)[which.max(tbl)])
 }
 
@@ -91,11 +105,15 @@ pipsa_stat_mode <- function(x) {
 #' Computes the Interquartile Range of a given array
 #'
 #' @param x A vector of values
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The Interquartile Range of said array
 #' @examples
 #' pipsa_iqr(c(1, 2, 3, 4, 5))
+#' pipsa_iqr(c(1, 2, 3), ni = c(2, 5, 3))
 #' @export
-pipsa_iqr <- function(x) {
+pipsa_iqr <- function(x, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   q <- quantile(x, c(0.25, 0.75), type = 2)
   iqr <- q[2] - q[1]
   iqr
@@ -204,11 +222,15 @@ pipsa_mse <- function(x, p = mean(x)) {
 #' Computes the population variance (divided by N, not quasi-variance N-1).
 #'
 #' @param x A numeric vector.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The population variance.
 #' @examples
 #' pipsa_variance(c(1, 2, 3, 4, 5))
+#' pipsa_variance(c(0, 1, 2), ni = c(3, 5, 2))
 #' @export
-pipsa_variance <- function(x) {
+pipsa_variance <- function(x, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   mean((x - mean(x))^2)
 }
 
@@ -217,11 +239,15 @@ pipsa_variance <- function(x) {
 #' Computes the population standard deviation (sqrt of population variance).
 #'
 #' @param x A numeric vector.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The population standard deviation.
 #' @examples
 #' pipsa_std_deviation(c(1, 2, 3, 4, 5))
+#' pipsa_std_deviation(c(0, 1, 2), ni = c(3, 5, 2))
 #' @export
-pipsa_std_deviation <- function(x) {
+pipsa_std_deviation <- function(x, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   sqrt(pipsa_variance(x))
 }
 
@@ -243,11 +269,15 @@ pipsa_std_variable <- function(x) {
 #' Computes the Pearson coefficient of variation: cv = std_dev / |mean|.
 #'
 #' @param x A numeric vector.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The coefficient of variation.
 #' @examples
 #' pipsa_cv(c(10, 20, 30, 40, 50))
+#' pipsa_cv(c(10, 20, 30), ni = c(1, 4, 2))
 #' @export
-pipsa_cv <- function(x) {
+pipsa_cv <- function(x, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   pipsa_std_deviation(x) / abs(mean(x))
 }
 
@@ -259,13 +289,20 @@ pipsa_cv <- function(x) {
 #' r with respect to constant c: mean((x - c)^r).
 #'
 #' @param x A numeric vector.
-#' @param r Integer order of the moment.
+#' @param r Integer order of the moment; a vector gives several orders at once.
 #' @param c Reference numeric constant.
-#' @return The moment value.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @return The moment value (one per order in `r`).
 #' @examples
 #' pipsa_moment(c(1, 2, 3, 4, 5), r = 2, c = 0)
+#' pipsa_moment(c(1, 2, 3, 4, 5), r = 1:4, c = 0)
 #' @export
-pipsa_moment <- function(x, r, c) {
+pipsa_moment <- function(x, r, c, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
+  if (length(r) > 1) {
+    return(sapply(r, function(k) mean((x - c)^k)))
+  }
   mean((x - c)^r)
 }
 
@@ -274,12 +311,15 @@ pipsa_moment <- function(x, r, c) {
 #' Computes the ordinary moment of order r (w.r.t. origin 0): a_r = mean(x^r).
 #'
 #' @param x A numeric vector.
-#' @param r Integer order of the moment.
-#' @return The ordinary moment value.
+#' @param r Integer order of the moment; a vector gives several orders at once.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @return The ordinary moment value (one per order in `r`).
 #' @examples
 #' pipsa_ord_moment(c(1, 2, 3, 4, 5), r = 2)
+#' pipsa_ord_moment(c(0, 1, 2), r = 1:4, ni = c(3, 5, 2))
 #' @export
-pipsa_ord_moment <- function(x, r) pipsa_moment(x, r, 0)
+pipsa_ord_moment <- function(x, r, ni = NULL) pipsa_moment(x, r, 0, ni)
 
 #' Central moment
 #'
@@ -287,12 +327,18 @@ pipsa_ord_moment <- function(x, r) pipsa_moment(x, r, 0)
 #'  (w.r.t. the mean): m_r = mean((x - mean)^r).
 #'
 #' @param x A numeric vector.
-#' @param r Integer order of the moment.
-#' @return The central moment value.
+#' @param r Integer order of the moment; a vector gives several orders at once.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @return The central moment value (one per order in `r`).
 #' @examples
 #' pipsa_cnt_moment(c(1, 2, 3, 4, 5), r = 2)
+#' pipsa_cnt_moment(c(0, 1, 2), r = 2:4, ni = c(3, 5, 2))
 #' @export
-pipsa_cnt_moment <- function(x, r) pipsa_moment(x, r, mean(x))
+pipsa_cnt_moment <- function(x, r, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
+  pipsa_moment(x, r, mean(x))
+}
 
 #' Pearson's skewness coefficient
 #'
@@ -328,11 +374,15 @@ pipsa_p_skewness <- function(x, interpretation = FALSE) {
 #' @param x A numeric vector.
 #' @param interpretation Set to FALSE by default,
 #' set to TRUE if you want the interpretation of the value
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The Fisher skewness coefficient.
 #' @examples
 #' pipsa_f_skewness(c(1, 2, 3, 4, 5))
+#' pipsa_f_skewness(c(0, 1, 2), ni = c(6, 3, 1))
 #' @export
-pipsa_f_skewness <- function(x, interpretation = FALSE) {
+pipsa_f_skewness <- function(x, interpretation = FALSE, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   skewness <- pipsa_cnt_moment(x, 3) / (pipsa_std_deviation(x)^3)
 
   if (interpretation == TRUE) {
@@ -352,11 +402,17 @@ pipsa_f_skewness <- function(x, interpretation = FALSE) {
 #' Computes Fisher's excess kurtosis: (m_4 / (std_dev^4)) - 3. Mesokurtic = 0.
 #'
 #' @param x A numeric vector.
+#' @param interpretation Set to FALSE by default, set to TRUE to also print
+#'   whether the distribution is leptokurtic, mesokurtic or platykurtic.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
 #' @return The excess kurtosis value.
 #' @examples
 #' pipsa_kurtosis(c(1, 2, 3, 4, 5))
+#' pipsa_kurtosis(c(0, 1, 2), ni = c(2, 6, 2))
 #' @export
-pipsa_kurtosis <- function(x, interpretation = FALSE) {
+pipsa_kurtosis <- function(x, interpretation = FALSE, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   g <- (pipsa_cnt_moment(x, 4) / (pipsa_std_deviation(x)^4)) - 3
   if (interpretation == TRUE) {
     if (g > 0) {
@@ -373,11 +429,18 @@ pipsa_kurtosis <- function(x, interpretation = FALSE) {
 #' Detect Moderate and Extreme Outliers using Interquartile Range
 #'
 #' @param x A numeric vector of observations.
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @param exclusive Logical; if `TRUE`, `moderate_outliers` only holds values
+#'   between the 1.5*IQR and 3*IQR fences, as in the course definition. The
+#'   default `FALSE` also lists the extreme outliers there.
 #' @return A list containing moderate and extreme outliers.
 #' @examples
 #' pipsa_detect_outliers(c(1, 2, 3, 4, 5, 100, 200))
+#' pipsa_detect_outliers(c(1:8, 17, 40), exclusive = TRUE) # 17 moderate, 40 extreme
 #' @export
-pipsa_detect_outliers <- function(x) {
+pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
+  if (!is.null(ni)) x <- rep(x, ni)
   q1 <- pipsa_quantile(x, 0.25)
   q3 <- pipsa_quantile(x, 0.75)
   iqr <- q3 - q1
@@ -389,6 +452,9 @@ pipsa_detect_outliers <- function(x) {
 
   mod_outliers <- x[x < mod_lower | x > mod_upper]
   ext_outliers <- x[x < ext_lower | x > ext_upper]
+  if (exclusive) {
+    mod_outliers <- mod_outliers[!(mod_outliers %in% ext_outliers)]
+  }
 
   list(
     iqr = iqr,
@@ -404,12 +470,15 @@ pipsa_detect_outliers <- function(x) {
 #' Computes the root mean square AKA the quadratic mean
 #'
 #' @param x Raw data vector
-#' @return Do i really need to explain this
+#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
+#'   integers); each value is then counted `ni` times.
+#' @return The root mean square, sqrt(mean(x^2)).
 #' @examples
 #' pipsa_rms(c(2, 0, 0, 4, 6, 9, 6, 7, 6, 6, 1))
+#' pipsa_rms(c(0, 2, 4), ni = c(1, 3, 2))
 #' @export
-
-pipsa_rms <- function(x) {
+pipsa_rms <- function(x, ni = NULL) {
+  if (!is.null(ni)) x <- rep(x, ni)
   sqrt(mean(x^2))
 }
 
