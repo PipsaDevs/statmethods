@@ -1,66 +1,17 @@
 # ==============================================================================
-# CHAPTER 6: STATISTICAL INFERENCE — THEORY & EXAM NOTES (WIP)
-# Move each note block into the @section Theory & Exam Note: of its function
-# as Chapter 6 functions are implemented.
+# CHAPTER 6: STATISTICAL INFERENCE
+# Point estimation, sampling distributions, sample size, confidence intervals
+# and hypothesis tests. Theory & exam notes live in each function's roxygen
+# documentation (section "Theory & Exam Note").
+#
+# CONVENTIONS (UMA course - DO NOT CHANGE):
+# * Moodle numeric answers are TRUNCATED (cut) to 4 decimals, NEVER rounded.
+# * Sample variance = quasi-variance s^2 (divides by n - 1, R's var()).
+#   If an exercise gives biased variance s_n^2 (divides by n), set s_biased = TRUE.
+# * Naming rule: sigma* = population SD, s* = sample SD, *_sq = VARIANCE.
+# * Every function is split in [1. GUARDS & INPUTS], [2. CORE MATH] and
+#   [3. OUTPUT] blocks: only edit the CORE MATH block during an exam.
 # ==============================================================================
-
-# --- 1. POINT ESTIMATION & SAMPLING DISTRIBUTIONS -----------------------------
-# - Unbiased, minimum-variance point estimators: sample mean Xbar estimates mu,
-#   sample quasi-variance S^2 estimates sigma^2, and sample proportion p_hat
-#   estimates p.
-# - R trap: var(x) ALREADY computes the sample quasi-variance S^2 (divides by
-#   n - 1). If an exercise gives biased sample variance s_n^2 (divides by n),
-#   convert via S^2 = (n / (n - 1)) * s_n^2.
-# - Sampling pivots from N(mu, sigma):
-#   * Xbar ~ N(mu, sigma / sqrt(n)) when sigma is known (or n > 30 with S).
-#   * (Xbar - mu) / (S / sqrt(n)) ~ t_(n - 1) when sigma is unknown & n <= 30.
-#   * (n - 1) * S^2 / sigma^2 ~ Chi-square(n - 1) for sample quasi-variance.
-#   * Finite population N (without replacement): multiply SE by sqrt((N-n)/(N-1)).
-#   * Large-sample proportion: p_hat ~ N(p, sqrt(p*(1 - p) / n)).
-
-# --- 2. SAMPLING MODEL FAMILY (CHI-SQUARE, T-STUDENT, F-SNEDECOR) -------------
-# - All three derive from independent Z_i ~ N(0, 1):
-#   * Chi-square(n) = Z_1^2 + ... + Z_n^2 (>= 0, additive, mean = n, var = 2n).
-#   * T(n) = Z / sqrt(Chi-square(n) / n) (symmetric at 0, approaches N(0, 1)
-#     for n > 30; var = n / (n - 2) for n > 2).
-#   * F(m, n) = (Chi-square(m) / m) / (Chi-square(n) / n) (right-skewed, >= 0).
-#     Reciprocal table identity: F(m, n) = 1 / F(n, m), so
-#     f_(m, n), p = 1 / f_(n, m), 1 - p.
-
-# --- 3. CONFIDENCE INTERVALS (ANNEX A) & SAMPLE SIZE --------------------------
-# - Confidence level = 1 - alpha (prob. interval contains theta);
-#   significance level = alpha (risk of error).
-# - Duality CI <-> two-sided Hypothesis Test: at level alpha, reject H0 iff the
-#   null value theta_0 falls OUTSIDE the (1 - alpha) two-sided CI (reference
-#   value is 0 for mu1 - mu2 or p1 - p2, and 1 for sigma1^2 / sigma2^2).
-# - Two-sample small-n different variances (Welch UMA convention):
-#   df = (v1 + v2)^2 / (v1^2 / (n1 + 1) + v2^2 / (n2 + 1)) - 2 with v_i = s_i^2/n_i.
-#   Do NOT rely on base R's t.test() here, which uses (n_i - 1) and no -2.
-# - Minimum sample size n: solve E = z_(alpha/2) * SE and ALWAYS round up with
-#   ceiling(). For proportions with unknown p, use worst-case p = 0.5.
-
-# --- 4. PARAMETRIC HYPOTHESIS TESTS (ANNEX B) ---------------------------------
-# - Universal decision rule: reject H0 (accept Ha) iff test statistic falls in
-#   the rejection region R iff p-value <= alpha.
-# - Corollary: the p-value is the minimum significance level alpha for which H0
-#   can be rejected.
-# - UMA proportion Z-test uses sqrt(p_hat * (1 - p_hat) / n) in the denominator
-#   (matching the CI table); for small samples (n <= 30), use exact Binomial
-#   X ~ B(n, p0).
-# - Paired data (before/after on same individuals): reduce to a 1-sample test
-#   on the differences d_i = x1_i - x2_i.
-
-# --- 5. NON-PARAMETRIC CHI-SQUARE TESTS (GOF, INDEPENDENCE, HOMOGENEITY) ------
-# - Algebraic shortcut (since sum(o_i) = sum(e_i) = n):
-#   chi2 = sum((o_i - e_i)^2 / e_i) = sum(o_i^2 / e_i) - n.
-# - Goodness of Fit: e_i = n * p_i. If any e_i < 5, merge with adjacent classes
-#   until all e_i >= 5. Degrees of freedom: df = k - m - 1, where k is the number
-#   of classes AFTER merging and m is the number of parameters estimated from the
-#   sample (Poisson/Binomial: m = 1; Normal estimating mean & quasi-sd S: m = 2).
-#   Note: base R's chisq.test() does NOT subtract m from df.
-# - Independence / Homogeneity (k x m contingency table): e_ij = o_i. * o_.j / n,
-#   df = (k - 1) * (m - 1), check e_ij > 5. ALWAYS pass correct = FALSE in
-#   chisq.test() to disable Yates' continuity correction on 2x2 tables.
 
 
 ### CHAPTER 6A: POINT ESTIMATION, SAMPLING DISTRIBUTIONS & SAMPLE SIZE
@@ -72,12 +23,24 @@
 #' @section Theory & Exam Note:
 #' R's var(raw) ALREADY divides by n - 1 (quasi-variance). Do NOT rescale it!
 #'
-#' @param x Raw vector or values.
-#' @param ni Integer counts.
-#' @param prop_cond E.g. function(v.
+#' Unbiased, minimum-variance point estimators: sample mean Xbar estimates mu,
+#' sample quasi-variance S^2 estimates sigma^2 and sample proportion p_hat
+#' estimates p. If an exercise gives the biased sample variance s_n^2 (divides
+#' by n), convert it with S^2 = (n / (n - 1)) * s_n^2.
+#'
+#' @param x Numeric vector of raw observations (or distinct values if `ni` is
+#'   given).
+#' @param ni Optional absolute frequencies matching `x`; each value is repeated
+#'   `ni` times.
+#' @param prop_cond Optional function returning `TRUE`/`FALSE` for each
+#'   observation, used to compute a sample proportion (e.g. `function(v) v >=
+#'   2`).
 #' @return List($n, $mean, $quasivariance, $quasisd, $var_biased, $proportion).
 #' @examples
-#' pipsa_point_estimators(0:5, ni = c(10, 8, 12, 9, 7, 3), prop_cond = function(v) v >= 2)
+#' pipsa_point_estimators(0:5,
+#'   ni = c(10, 8, 12, 9, 7, 3),
+#'   prop_cond = function(v) v >= 2
+#' )
 #' @export
 pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
@@ -114,16 +77,27 @@ pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
 #' sigma known or n > 30 -> Normal; sigma unknown & n <= 30 -> t(n - 1).
 #' sigma = pop SD, s = sample quasi-SD (set s_biased = TRUE if s divides by n).
 #'
-#' @param mu Parameter `mu` (see Details).
+#' Sampling pivots from N(mu, sigma):
+#' - Xbar ~ N(mu, sigma / sqrt(n)) when sigma is known (or n > 30 using S).
+#' - (Xbar - mu) / (S / sqrt(n)) ~ t(n - 1) when sigma is unknown and n <= 30.
+#' - Finite population of size N (without replacement): multiply the standard
+#' error by sqrt((N - n) / (N - 1)).
+#' - Large-sample proportion: p_hat ~ N(p, sqrt(p * (1 - p) / n)).
+#'
+#' @param mu Population mean of the sampled variable.
 #' @param n Sample size (positive integer).
 #' @param a Lower bound or first parameter.
 #' @param b Upper bound or second parameter.
-#' @param sigma Parameter `sigma` (see Details).
-#' @param sigma_sq Parameter `sigma_sq` (see Details).
+#' @param sigma Known population standard deviation (use `sigma_sq` for the
+#'   variance).
+#' @param sigma_sq Known population variance (alternative to `sigma`).
 #' @param s Or sigma_sq / s_sq.
-#' @param s_sq Parameter `s_sq` (see Details).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
-#' @param N Finite pop.
+#' @param s_sq Sample quasi-variance, used when `sigma` is unknown (alternative
+#'   to `s`).
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
+#' @param N Population size for the finite population correction (default `Inf`,
+#'   no correction).
 #' @return List($dist, $se, $prob).
 #' @examples
 #' pipsa_sampling_mean_prob(mu = 6, n = 25, a = -Inf, b = 6.3, sigma = 2)
@@ -177,16 +151,22 @@ pipsa_sampling_mean_prob <- function(mu, n, a = -Inf, b = Inf,
 #'
 #' @section Theory & Exam Note:
 #' Quasi-variance S^2: (n - 1) * S^2 / sigma^2 ~ Chi-square(n - 1).
-#' Biased variance S_n^2 (s_biased = TRUE): n * S_n^2 / sigma^2 ~ Chi-square(n - 1).
-#' Pass sigma_sq (variance) OR sigma (SD). Alias sigma2 also accepted for variance.
+#' Biased variance S_n^2 (s_biased = TRUE): n * S_n^2 / sigma^2 ~ Chi-square(n -
+#' 1).
+#' Pass sigma_sq (variance) OR sigma (SD). Alias sigma2 also accepted for
+#' variance.
+#'
+#' Chi-square(n) = Z_1^2 + ... + Z_n^2 with independent Z_i ~ N(0, 1): it is
+#' non-negative and additive, with mean n and variance 2n.
 #'
 #' @param sigma_sq Or sigma / sigma2.
-#' @param n >= 2.
-#' @param s2_low Parameter `s2_low` (see Details).
-#' @param s2_high Parameter `s2_high` (see Details).
-#' @param sigma Parameter `sigma` (see Details).
+#' @param n Sample size, >= 2.
+#' @param s2_low Lower bound for the sample variance S^2 (default 0).
+#' @param s2_high Upper bound for the sample variance S^2 (default `Inf`).
+#' @param sigma Population standard deviation (alternative to `sigma_sq`).
 #' @param sigma2 Alias for `sigma_sq` (known population variance).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
 #' @return List($df, $prob).
 #' @examples
 #' pipsa_sampling_var_prob(sigma = 1200, n = 25, s2_low = 2500, s2_high = Inf)
@@ -215,14 +195,20 @@ pipsa_sampling_var_prob <- function(sigma_sq = NULL, n, s2_low = 0, s2_high = In
 #' Minimum sample size n for mean with max error E at confidence 1-alpha.
 #'
 #' @section Theory & Exam Note:
-#' n0 = (z_(alpha/2) * sigma / E)^2; finite pop: N * n0 / (N - 1 + n0). Always ceiling().
+#' n0 = (z_(alpha/2) * sigma / E)^2; finite pop: N * n0 / (N - 1 + n0). Always
+#' ceiling().
 #'
-#' @param E > 0.
-#' @param alpha Or conf = 0.95.
-#' @param sigma > 0.
+#' Minimum sample size: solve E = z_(alpha/2) * SE for n and ALWAYS round up.
+#'
+#' @param E Maximum admissible error (half-width of the interval), > 0.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param sigma Population standard deviation, > 0.
 #' @param N Population size (for finite population correction, default `Inf`).
-#' @param current_n Parameter `current_n` (see Details).
-#' @param conf 0.95).
+#' @param current_n Sample size already collected; the result also reports how
+#'   many more observations are needed (default 0).
+#' @param conf Optional confidence level in (0, 1), e.g. 0.95; overrides `alpha`
+#'   with `1 - conf`.
 #' @return List($n_exact, $n_required, $additional_needed).
 #' @examples
 #' pipsa_sample_size_mean(E = 1.2, conf = 0.95, sigma = 10, current_n = 144)
@@ -249,12 +235,19 @@ pipsa_sample_size_mean <- function(E, alpha = 0.05, sigma, N = Inf,
 #'
 #' Minimum sample size n for proportion with max error E (p = 0.5 worst case).
 #'
-#' @param E > 0.
-#' @param alpha Or conf = 0.95.
-#' @param p Probability or quantile order in [0, 1].
+#' @section Theory & Exam Note:
+#' Minimum sample size: solve E = z_(alpha/2) * sqrt(p * (1 - p) / n) for n and
+#' ALWAYS round up with ceiling(). With unknown p use the worst case p = 0.5.
+#'
+#' @param E Maximum admissible error (half-width of the interval), > 0.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param p Probability or quantile order in \[0, 1\].
 #' @param N Population size (for finite population correction, default `Inf`).
-#' @param current_n Parameter `current_n` (see Details).
-#' @param conf 0.95).
+#' @param current_n Sample size already collected; the result also reports how
+#'   many more observations are needed (default 0).
+#' @param conf Optional confidence level in (0, 1), e.g. 0.95; overrides `alpha`
+#'   with `1 - conf`.
 #' @return List($n_exact, $n_required, $additional_needed).
 #' @examples
 #' pipsa_sample_size_prop(E = 0.03, conf = 0.95)
@@ -292,20 +285,31 @@ pipsa_sample_size_prop <- function(E, alpha = 0.05, p = 0.5, N = Inf,
 #' sigma unknown & n<=30 -> xbar +- t_(alpha/2, n-1) * se
 #' Use s_biased = TRUE if exam gives biased s_n / s_n^2 (divides by n).
 #'
-#' @param alpha Or conf.
-#' @param x Raw.
+#' Confidence level = 1 - alpha (probability that the interval contains the
+#' parameter); significance level = alpha (risk of error).
+#' T(n) = Z / sqrt(Chi-square(n) / n) is symmetric around 0 and approaches
+#' N(0, 1) for n > 30; its variance is n / (n - 2) for n > 2.
+#'
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param x Numeric vector of raw observations (or distinct values if `ni` is
+#'   given).
 #' @param ni Optional vector of absolute frequencies matching `x`.
-#' @param xbar Parameter `xbar` (see Details).
+#' @param xbar Sample mean, if `x` is not given.
 #' @param n Sample size (positive integer).
-#' @param sigma Parameter `sigma` (see Details).
-#' @param sigma_sq Parameter `sigma_sq` (see Details).
-#' @param s Parameter `s` (see Details).
-#' @param s_sq Parameter `s_sq` (see Details).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
+#' @param sigma Known population standard deviation (use `sigma_sq` for the
+#'   variance).
+#' @param sigma_sq Known population variance (alternative to `sigma`).
+#' @param s Sample quasi-standard deviation (divides by n - 1; see `s_biased`).
+#' @param s_sq Sample quasi-variance (alternative to `s`).
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
 #' @param N Population size (for finite population correction, default `Inf`).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($method, $estimate, $se, $crit, $margin, $ci).
 #' @examples
+#' datos <- c(12.1, 11.8, 12.5, 12.0, 11.6, 12.3, 12.2, 11.9)
 #' pipsa_ci_mean(conf = 0.95, x = datos)
 #' pipsa_ci_mean(alpha = 0.05, xbar = 160, n = 144, sigma = 10)
 #' @export
@@ -370,20 +374,24 @@ pipsa_ci_mean <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' Confidence interval for ONE population variance (sigma^2) and SD (sigma).
 #'
 #' @section Theory & Exam Note:
-#' [(n - 1)*s^2 / chi2_(1 - alpha/2, n-1) , (n - 1)*s^2 / chi2_(alpha/2, n-1)].
+#' \[(n - 1)*s^2 / chi2_(1 - alpha/2, n-1) , (n - 1)*s^2 / chi2_(alpha/2, n-1)\].
 #' Accepts s (SD), s_sq (variance), or s2 (alias for variance).
 #'
-#' @param alpha Or conf.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
 #' @param x Numeric vector of observations (or values if `ni` is provided).
 #' @param ni Optional vector of absolute frequencies matching `x`.
-#' @param s Parameter `s` (see Details).
-#' @param s_sq Parameter `s_sq` (see Details).
+#' @param s Sample quasi-standard deviation, if `x` is not given.
+#' @param s_sq Sample quasi-variance (alternative to `s`).
 #' @param s2 Alias for `s_sq` (sample quasi-variance).
 #' @param n Sample size (positive integer).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($s_sq, $df, $ci, $ci_variance, $ci_sd).
 #' @examples
+#' datos <- c(12.1, 11.8, 12.5, 12.0, 11.6, 12.3, 12.2, 11.9)
 #' pipsa_ci_variance(conf = 0.95, x = datos)
 #' pipsa_ci_variance(alpha = 0.05, s = 2.1, n = 15)
 #' @export
@@ -426,11 +434,13 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' @section Theory & Exam Note:
 #' p_hat +- z_(alpha/2) * sqrt(p_hat * (1 - p_hat) / n).
 #'
-#' @param alpha Or conf.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
 #' @param n Sample size (positive integer).
-#' @param p_hat Parameter `p_hat` (see Details).
-#' @param successes Parameter `successes` (see Details).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @param p_hat Sample proportion, if `successes` is not given.
+#' @param successes Number of successes in the sample (alternative to `p_hat`).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($p_hat, $se, $crit, $margin, $ci).
 #' @examples
 #' pipsa_ci_proportion(alpha = 0.05, n = 500, p_hat = 0.43)
@@ -468,12 +478,14 @@ pipsa_ci_proportion <- function(alpha = 0.05, n, p_hat = NULL,
 #' @section Theory & Exam Note:
 #' lambda_hat +- z_(alpha/2) * sqrt(lambda_hat / n).
 #'
-#' @param alpha Or conf.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
 #' @param x Numeric vector of observations (or values if `ni` is provided).
 #' @param ni Optional vector of absolute frequencies matching `x`.
-#' @param lambda_hat Parameter `lambda_hat` (see Details).
+#' @param lambda_hat Sample mean of the Poisson counts, if `x` is not given.
 #' @param n Sample size (positive integer).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($lambda_hat, $se, $crit, $margin, $ci).
 #' @examples
 #' pipsa_ci_poisson(conf = 0.95, lambda_hat = 3.2, n = 50)
@@ -510,35 +522,50 @@ pipsa_ci_poisson <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' CI for mu1 - mu2 (known sigmas, large n, pooled t, Welch UMA, or paired).
 #'
 #' @section Theory & Exam Note:
-#' Welch UMA df: f = (v1 + v2)^2 / (v1^2/(n1+1) + v2^2/(n2+1)) - 2 (NOT R's t.test!).
+#' Welch UMA df: f = (v1 + v2)^2 / (v1^2/(n1+1) + v2^2/(n2+1)) - 2 (NOT R's
+#' t.test!).
 #' If equal_var = NULL on small samples, runs preliminary two-sided F test.
 #' Naming: sigma1/sigma2 = pop SD, s1/s2 = sample SD, *_sq = VARIANCE.
 #' Dependencies: none (100% self-contained, even for paired = TRUE).
 #'
-#' @param alpha Or conf.
-#' @param x1 Parameter `x1` (see Details).
-#' @param x2 Parameter `x2` (see Details).
-#' @param ni1 Parameter `ni1` (see Details).
-#' @param ni2 Parameter `ni2` (see Details).
-#' @param xbar1 Parameter `xbar1` (see Details).
-#' @param xbar2 Parameter `xbar2` (see Details).
-#' @param n1 Parameter `n1` (see Details).
-#' @param n2 Parameter `n2` (see Details).
-#' @param sigma1 Parameter `sigma1` (see Details).
+#' Do NOT rely on base R's t.test() for the Welch case: it uses (n_i - 1) and
+#' does not subtract 2 from the degrees of freedom.
+#'
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param x1 Numeric vector of raw observations of sample 1.
+#' @param x2 Numeric vector of raw observations of sample 2.
+#' @param ni1 Optional absolute frequencies matching `x1`.
+#' @param ni2 Optional absolute frequencies matching `x2`.
+#' @param xbar1 Sample mean of sample 1, if `x1` is not given.
+#' @param xbar2 Sample mean of sample 2, if `x2` is not given.
+#' @param n1 Size of sample 1.
+#' @param n2 Size of sample 2.
+#' @param sigma1 Known population standard deviation of population 1.
 #' @param sigma2 Alias for `sigma_sq` (known population variance).
-#' @param sigma1_sq Parameter `sigma1_sq` (see Details).
-#' @param sigma2_sq Parameter `sigma2_sq` (see Details).
-#' @param s1 Parameter `s1` (see Details).
-#' @param s2 Alias for `s_sq` (sample quasi-variance).
-#' @param s1_sq Parameter `s1_sq` (see Details).
-#' @param s2_sq Parameter `s2_sq` (see Details).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
-#' @param equal_var Parameter `equal_var` (see Details).
-#' @param paired Parameter `paired` (see Details).
-#' @param round_welch_df Parameter `round_welch_df` (see Details).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
-#' @return List($method, $diff, $se, $df, $crit, $margin, $ci, $equal_var, $f_ratio).
+#' @param sigma1_sq Known population variance of population 1 (alternative to
+#'   `sigma1`).
+#' @param sigma2_sq Known population variance of population 2 (alternative to
+#'   `sigma2`).
+#' @param s1 Sample quasi-standard deviation of sample 1.
+#' @param s2 Sample quasi-standard deviation of sample 2.
+#' @param s1_sq Sample quasi-variance of sample 1 (alternative to `s1`).
+#' @param s2_sq Sample quasi-variance of sample 2 (alternative to `s2`).
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
+#' @param equal_var Logical; assume equal population variances? `NULL` (default)
+#'   decides with a preliminary two-sided F test when the samples are small.
+#' @param paired Logical; if `TRUE`, `x1` and `x2` are paired observations and
+#'   the analysis uses the differences `x1 - x2`.
+#' @param round_welch_df Logical; round the Welch degrees of freedom to the
+#'   nearest integer (default `FALSE`).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
+#' @return List($method, $diff, $se, $df, $crit, $margin, $ci, $equal_var,
+#'   $f_ratio).
 #' @examples
+#' before <- c(72, 75, 70, 68, 74, 71, 69, 73)
+#' after <- c(70, 72, 69, 66, 71, 70, 68, 70)
 #' pipsa_ci_diff_means(alpha = 0.10, x1 = after, x2 = before, equal_var = FALSE)
 #' pipsa_ci_diff_means(
 #'   conf = 0.95, xbar1 = 100, xbar2 = 103, n1 = 50, n2 = 55,
@@ -682,21 +709,33 @@ pipsa_ci_diff_means <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
 #' CI for ratio of variances sigma1^2 / sigma2^2.
 #'
 #' @section Theory & Exam Note:
-#' [(s1^2/s2^2) / F_(1-alpha/2; n1-1, n2-1) , (s1^2/s2^2) / F_(alpha/2; n1-1, n2-1)].
+#' \[(s1^2/s2^2) / F_(1-alpha/2; n1-1, n2-1) , (s1^2/s2^2) / F_(alpha/2; n1-1,
+#' n2-1)\].
 #'
-#' @param alpha Or conf.
-#' @param x1 Parameter `x1` (see Details).
-#' @param x2 Parameter `x2` (see Details).
-#' @param s1 Parameter `s1` (see Details).
-#' @param s2 Alias for `s_sq` (sample quasi-variance).
-#' @param s1_sq Parameter `s1_sq` (see Details).
-#' @param s2_sq Parameter `s2_sq` (see Details).
-#' @param n1 Parameter `n1` (see Details).
-#' @param n2 Parameter `n2` (see Details).
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' F(m, n) = (Chi-square(m) / m) / (Chi-square(n) / n) is right-skewed and
+#' non-negative. Reciprocal table identity: F(m, n) = 1 / F(n, m), so
+#' f_(m, n), p = 1 / f_(n, m), 1 - p.
+#'
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param x1 Numeric vector of raw observations of sample 1 (or give
+#'   `s1`/`s1_sq` and `n1`).
+#' @param x2 Numeric vector of raw observations of sample 2 (or give
+#'   `s2`/`s2_sq` and `n2`).
+#' @param s1 Sample quasi-standard deviation of sample 1.
+#' @param s2 Sample quasi-standard deviation of sample 2.
+#' @param s1_sq Sample quasi-variance of sample 1 (alternative to `s1`).
+#' @param s2_sq Sample quasi-variance of sample 2 (alternative to `s2`).
+#' @param n1 Size of sample 1.
+#' @param n2 Size of sample 2.
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($ratio, $df, $ci).
 #' @examples
+#' grupoA <- c(5.1, 4.8, 5.6, 5.0, 4.7, 5.3, 5.2)
+#' grupoB <- c(4.9, 5.8, 4.2, 5.5, 6.1, 4.4, 5.0)
 #' pipsa_ci_ratio_variances(conf = 0.95, x1 = grupoA, x2 = grupoB)
 #' @export
 pipsa_ci_ratio_variances <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
@@ -745,17 +784,26 @@ pipsa_ci_ratio_variances <- function(alpha = 0.05, x1 = NULL, x2 = NULL,
 #'
 #' CI for difference of two proportions p1 - p2.
 #'
-#' @param alpha Or conf.
-#' @param n1 Parameter `n1` (see Details).
-#' @param n2 Parameter `n2` (see Details).
-#' @param p1 Parameter `p1` (see Details).
-#' @param p2 Parameter `p2` (see Details).
-#' @param succ1 Parameter `succ1` (see Details).
-#' @param succ2 Parameter `succ2` (see Details).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @section Theory & Exam Note:
+#' (p1_hat - p2_hat) +- z_(alpha/2) * sqrt(p1_hat * (1 - p1_hat) / n1 +
+#' p2_hat * (1 - p2_hat) / n2). If 0 falls outside the interval, the two
+#' proportions differ at significance level alpha.
+#'
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param n1 Size of sample 1.
+#' @param n2 Size of sample 2.
+#' @param p1 Sample proportion of sample 1, if `succ1` is not given.
+#' @param p2 Sample proportion of sample 2, if `succ2` is not given.
+#' @param succ1 Number of successes in sample 1 (alternative to `p1`).
+#' @param succ2 Number of successes in sample 2 (alternative to `p2`).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($diff, $se, $crit, $margin, $ci).
 #' @examples
-#' pipsa_ci_diff_proportions(alpha = 0.03, n1 = 250, n2 = 260, succ1 = 40, succ2 = 58)
+#' pipsa_ci_diff_proportions(
+#'   alpha = 0.03, n1 = 250, n2 = 260, succ1 = 40, succ2 = 58
+#' )
 #' @export
 pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
                                       p1 = NULL, p2 = NULL,
@@ -806,53 +854,86 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #' Prints exact AND Moodle 4-decimal truncated values (never rounded).
 #' Dependencies: none (100% self-contained).
 #'
-#' @param type Parameter `type`.
+#' - Decision rule: reject H0 (accept Ha) iff the statistic falls in the
+#' rejection region iff p-value <= alpha. The p-value is the minimum
+#' significance level at which H0 can be rejected.
+#' - Duality with confidence intervals: a two-sided test at level alpha rejects
+#' H0 iff the null value falls OUTSIDE the (1 - alpha) interval (reference
+#' value 0 for mu1 - mu2 or p1 - p2, and 1 for sigma1^2 / sigma2^2).
+#' - The UMA proportion Z-test uses sqrt(p_hat * (1 - p_hat) / n) in the
+#' denominator (matching the confidence interval); for small samples
+#' (n <= 30) use the exact Binomial X ~ B(n, p0) with exact_binomial = TRUE.
+#' - Paired data (before/after on the same individuals): reduce to a one-sample
+#' test on the differences d_i = x1_i - x2_i.
+#'
+#' @param type Test to run: `"mean"`, `"variance"`, `"proportion"`, `"poisson"`,
+#'   `"diff_means"`, `"ratio_var"` or `"diff_prop"`.
 #' @param alpha Significance level in (0, 1) (default `0.05`).
-#' @param alt Parameter `alt`.
-#' @param null_value Parameter `null_value`.
+#' @param alt Alternative hypothesis: `"!="` (two-sided, default), `"<"` or
+#'   `">"`. Also accepts `"two.sided"`, `"less"` and `"greater"`.
+#' @param null_value Value of the parameter under H0 (e.g. mu0, sigma0^2, p0; 0
+#'   for differences and 1 for a ratio of variances).
 #' @param x Numeric vector of observations (or values if `ni` is provided).
 #' @param ni Optional vector of absolute frequencies matching `x`.
-#' @param xbar Parameter `xbar`.
+#' @param xbar Sample mean, if `x` is not given.
 #' @param n Sample size (positive integer).
-#' @param s Parameter `s`.
-#' @param s_sq Parameter `s_sq`.
-#' @param sigma Parameter `sigma`.
-#' @param sigma_sq Parameter `sigma_sq`.
-#' @param p_hat Parameter `p_hat`.
-#' @param successes Parameter `successes`.
-#' @param alternative Parameter `alternative`.
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
-#' @param x1 Parameter `x1`.
-#' @param x2 Parameter `x2`.
-#' @param ni1 Parameter `ni1`.
-#' @param ni2 Parameter `ni2`.
-#' @param mean1 Parameter `mean1`.
-#' @param mean2 Parameter `mean2`.
-#' @param n1 Parameter `n1`.
-#' @param n2 Parameter `n2`.
-#' @param sigma1 Parameter `sigma1`.
+#' @param s Sample quasi-standard deviation (divides by n - 1; see `s_biased`).
+#' @param s_sq Sample quasi-variance (alternative to `s`).
+#' @param sigma Known population standard deviation (use `sigma_sq` for the
+#'   variance).
+#' @param sigma_sq Known population variance (alternative to `sigma`).
+#' @param p_hat Sample proportion, if `successes` is not given.
+#' @param successes Number of successes in the sample (alternative to `p_hat`).
+#' @param alternative Alias of `alt` (same values, as in base R's tests).
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
+#' @param x1 Numeric vector of raw observations of sample 1.
+#' @param x2 Numeric vector of raw observations of sample 2.
+#' @param ni1 Optional absolute frequencies matching `x1`.
+#' @param ni2 Optional absolute frequencies matching `x2`.
+#' @param mean1 Sample mean of sample 1 (alias of `xbar1`).
+#' @param mean2 Sample mean of sample 2 (alias of `xbar2`).
+#' @param n1 Size of sample 1.
+#' @param n2 Size of sample 2.
+#' @param sigma1 Known population standard deviation of population 1.
 #' @param sigma2 Alias for `sigma_sq` (known population variance).
-#' @param sigma1_sq Parameter `sigma1_sq`.
-#' @param sigma2_sq Parameter `sigma2_sq`.
-#' @param s1 Parameter `s1`.
-#' @param s2 Alias for `s_sq` (sample quasi-variance).
-#' @param s1_sq Parameter `s1_sq`.
-#' @param s2_sq Parameter `s2_sq`.
-#' @param p1 Parameter `p1`.
-#' @param p2 Parameter `p2`.
-#' @param succ1 Parameter `succ1`.
-#' @param succ2 Parameter `succ2`.
-#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n` instead of `n - 1`.
-#' @param equal_var Parameter `equal_var`.
-#' @param paired Parameter `paired`.
-#' @param exact_binomial Parameter `exact_binomial`.
+#' @param sigma1_sq Known population variance of population 1 (alternative to
+#'   `sigma1`).
+#' @param sigma2_sq Known population variance of population 2 (alternative to
+#'   `sigma2`).
+#' @param s1 Sample quasi-standard deviation of sample 1.
+#' @param s2 Sample quasi-standard deviation of sample 2.
+#' @param s1_sq Sample quasi-variance of sample 1 (alternative to `s1`).
+#' @param s2_sq Sample quasi-variance of sample 2 (alternative to `s2`).
+#' @param p1 Sample proportion of sample 1, if `succ1` is not given.
+#' @param p2 Sample proportion of sample 2, if `succ2` is not given.
+#' @param succ1 Number of successes in sample 1 (alternative to `p1`).
+#' @param succ2 Number of successes in sample 2 (alternative to `p2`).
+#' @param s_biased Logical; `TRUE` if given sample SDs/variances divide by `n`
+#'   instead of `n - 1`.
+#' @param equal_var Logical; assume equal population variances? `NULL` (default)
+#'   decides with a preliminary two-sided F test when the samples are small.
+#' @param paired Logical; if `TRUE`, `x1` and `x2` are paired observations and
+#'   the analysis uses the differences `x1 - x2`.
+#' @param exact_binomial Logical; for `type = "proportion"`, use the exact
+#'   Binomial B(n, p0) test instead of the Normal approximation (recommended for
+#'   n <= 30).
 #' @param N Population size (for finite population correction, default `Inf`).
-#' @param round_welch_df Parameter `round_welch_df`.
-#' @return List($test, $statistic, $df, $critical, $p_value, $min_alpha, $reject, $decision, $ci, $one_sided_bound, $equal_var, $f_ratio).
+#' @param round_welch_df Logical; round the Welch degrees of freedom to the
+#'   nearest integer (default `FALSE`).
+#' @return List($test, $statistic, $df, $critical, $p_value, $min_alpha,
+#'   $reject, $decision, $ci, $one_sided_bound, $equal_var, $f_ratio).
 #' @examples
+#' datos <- c(2.3, 1.9, 2.4, 2.6, 2.1, 2.2, 2.5, 1.8)
 #' pipsa_ht("mean", alpha = 0.05, alt = "!=", null_value = 2, x = datos)
-#' pipsa_ht("proportion", alpha = 0.05, alt = ">", null_value = 0.5, n = 20, successes = 15, exact_binomial = TRUE)
-#' pipsa_ht("diff_prop", alpha = 0.03, alt = "!=", n1 = 250, n2 = 260, succ1 = 40, succ2 = 58)
+#' pipsa_ht("proportion",
+#'   alpha = 0.05, alt = ">", null_value = 0.5,
+#'   n = 20, successes = 15, exact_binomial = TRUE
+#' )
+#' pipsa_ht("diff_prop",
+#'   alpha = 0.03, alt = "!=",
+#'   n1 = 250, n2 = 260, succ1 = 40, succ2 = 58
+#' )
 #' @export
 pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
                      # 1-sample aliases (avoid partial-matching errors)
@@ -1266,9 +1347,15 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
 #' ALWAYS uses correct = FALSE (no Yates correction on 2x2 tables).
 #' Expects integer COUNTS, not proportions. Warns if any e_ij < 5.
 #'
+#' Expected counts e_ij = o_i. * o_.j / n, df = (k - 1) * (m - 1) for a k x m
+#' table; check that every e_ij > 5. When calling chisq.test() yourself, ALWAYS
+#' pass correct = FALSE.
+#'
 #' @param tab Matrix/table >= 2x2 of observed counts.
-#' @param alpha Or conf.
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
 #' @return List($statistic, $df, $critical, $p_value, $reject, $expected).
 #' @examples
 #' tab <- matrix(c(50, 72, 62, 50), nrow = 2, byrow = TRUE)
@@ -1321,30 +1408,56 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 
 #' Chi-square goodness-of-fit
 #'
-#' Chi-square Goodness-of-Fit test (Uniform, Poisson, Binomial, Normal, or custom expected / probs).
+#' Chi-square Goodness-of-Fit test (Uniform, Poisson, Binomial, Normal, or
+#' custom expected / probs).
 #'
 #' @section Theory & Exam Note:
 #' - Auto-merges adjacent classes while any e_i < 5 (default: smaller neighbor).
 #' - Automatically counts estimated parameters m and uses df = k - m - 1.
-#' - For Poisson/Binomial with values, first class absorbs P(X <= values[1])
-#' and last class absorbs P(X >= values[k]).
+#' - For Poisson/Binomial with values, first class absorbs P(X <= `values[1]`)
+#' and last class absorbs P(X >= `values[k]`).
 #'
-#' @param observed Parameter `observed` (see Details).
-#' @param alpha Or conf.
-#' @param expected Parameter `expected` (see Details).
-#' @param probs Parameter `probs` (see Details).
-#' @param dist Parameter `dist` (see Details).
-#' @param values Parameter `values` (see Details).
-#' @param breaks Parameter `breaks` (see Details).
-#' @param binomial_size Parameter `binomial_size` (see Details).
-#' @param params Parameter `params` (see Details).
-#' @param m Parameter `m` (see Details).
-#' @param merge_rule Parameter `merge_rule` (see Details).
-#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 - conf`).
-#' @return List($statistic, $df, $m_estimated, $critical, $p_value, $reject, $table).
+#' - Algebraic shortcut (since sum(o_i) = sum(e_i) = n):
+#' chi2 = sum((o_i - e_i)^2 / e_i) = sum(o_i^2 / e_i) - n.
+#' - Expected counts e_i = n * p_i. Degrees of freedom df = k - m - 1, where k
+#' is the number of classes AFTER merging and m the number of parameters
+#' estimated from the sample (Poisson/Binomial: m = 1; Normal estimating the
+#' mean and quasi-sd S: m = 2).
+#' - Base R's chisq.test() does NOT subtract m from df.
+#'
+#' @param observed Observed absolute frequencies o_i of each class.
+#' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
+#'   is given.
+#' @param expected Optional expected frequencies e_i (alternative to `probs` or
+#'   `dist`).
+#' @param probs Optional class probabilities p_i under H0 (alternative to
+#'   `expected` or `dist`).
+#' @param dist Optional distribution under H0: `"uniform"`, `"poisson"`,
+#'   `"binomial"` or `"normal"`.
+#' @param values Class values for `dist = "poisson"` or `"binomial"` (strictly
+#'   increasing, non-negative).
+#' @param breaks Class limits (k + 1 values) for `dist = "normal"`, or for
+#'   `"uniform"` with unequal classes.
+#' @param binomial_size Number of trials of the Binomial under H0 (default
+#'   `max(values)`).
+#' @param params Optional named vector of known parameters (`lambda`, `p`, or
+#'   `mean` and `sd`); parameters not given are estimated from the sample and
+#'   counted in `m`.
+#' @param m Number of extra parameters estimated from the sample, added to those
+#'   estimated automatically (default 0).
+#' @param merge_rule How to merge classes with e_i < 5: with the `"smaller"`
+#'   neighbour (default) or always to the `"right"`.
+#' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
+#'   conf`).
+#' @return List($statistic, $df, $m_estimated, $critical, $p_value, $reject,
+#'   $table).
 #' @examples
-#' pipsa_chisq_gof(c(200, 220, 150, 68, 25, 10, 4), dist = "poisson", values = 0:6)
-#' pipsa_chisq_gof(c(2, 30, 80, 145, 250, 245, 140, 75, 28, 5), dist = "normal", breaks = seq(0, 100, 10))
+#' pipsa_chisq_gof(c(200, 220, 150, 68, 25, 10, 4),
+#'   dist = "poisson", values = 0:6
+#' )
+#' pipsa_chisq_gof(c(2, 30, 80, 145, 250, 245, 140, 75, 28, 5),
+#'   dist = "normal", breaks = seq(0, 100, 10)
+#' )
 #' @export
 pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NULL,
                             dist = NULL, values = NULL, breaks = NULL,
