@@ -218,9 +218,10 @@ pipsa_calculate_deflation <- function(nominal_values, cpi_index) {
 
 ### SEASONAL DECOMPOSITION, FORECASTS & INDEX NUMBERS
 
-#' Create timeseries
+#' Create a time series
 #'
-#' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
+#' Wraps the observations in a `ts` object with its start and number of
+#' seasons per year, ready for the decomposition functions.
 #'
 #' @section Theory & Exam Note:
 #' No formula: wraps the observations X_1, ..., X_N in a "ts" object that
@@ -230,9 +231,11 @@ pipsa_calculate_deflation <- function(nominal_values, cpi_index) {
 #' frequency = 4) -> first datum = 1st quarter of 2020.
 #'
 #' @param data Observations in time order.
-#' @param start \code{c(year, season)} of the first observation.
+#' @param start Year and season of the first observation, `c(year, season)`.
 #' @param frequency Seasons per year.
 #' @return A ts object.
+#' @examples
+#' pipsa_create_timeseries(c(5, 7, 6, 8), start = c(2024, 1), frequency = 4)
 #' @export
 pipsa_create_timeseries <- function(data, start, frequency) {
   # Step 1: Build the time series
@@ -240,24 +243,34 @@ pipsa_create_timeseries <- function(data, start, frequency) {
   return(time_series)
 }
 
-#' Seasonal decomposition multiplicative
+#' Multiplicative seasonal decomposition
 #'
-#' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
+#' Decomposes a time series with the multiplicative model X = T * C * E * A:
+#' moving-average trend, seasonal indices (IVE), deseasonalised series and
+#' linear trend. Works for any start season and incomplete years.
 #'
 #' @section Theory & Exam Note:
 #' Multiplicative model  X_t = T * C * E * A  (trend T, cycle C, seasonal
 #' E, accidental A). UMA method:
-#' 1) T*C = centered moving average of order k (k = frequency)
-#' 2) E*A = X_t / (T*C)
-#' 3) raw seasonal index of each season = mean of its E*A values
+#' 1) T * C = centered moving average of order k (k = frequency)
+#' 2) E * A = X_t / (T * C)
+#' 3) raw seasonal index of each season = mean of its E * A values
 #' 4) IVE (seasonal variation indices) = raw indices * k / sum(raw)
 #' so the k indices ADD UP TO k (average index = 1)
 #' 5) deseasonalised series D_t = X_t / IVE_season
-#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
-#' Forecast = (a + b*t) * IVE_season  (see forecast_timeseries).
+#' 6) trend line D_t = a + b * t (t = 1..N) by least squares
+#' Forecast = (a + b * t) * IVE_season  (see forecast_timeseries).
 #'
-#' @param x_ts Ts object (k = frequency, all values > 0, N >= 2k).
-#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @param x_ts Time series (`ts` object) with all values > 0 and at least two
+#'   full years.
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular,
+#'   Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b),
+#'   Fitted_Trend).
+#' @examples
+#' sales <- ts(c(120, 80, 95, 150, 130, 88, 101, 162, 141, 93, 110, 175),
+#'   start = c(2021, 1), frequency = 4
+#' )
+#' pipsa_decompose_multiplicative(sales)$Seasonal_Indices
 #' @export
 pipsa_decompose_multiplicative <- function(x_ts) {
   # Step 1: Period k, number of data N, values and season (1..k) of each datum
@@ -288,9 +301,11 @@ pipsa_decompose_multiplicative <- function(x_ts) {
   ))
 }
 
-#' Seasonal decomposition additive
+#' Additive seasonal decomposition
 #'
-#' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
+#' Decomposes a time series with the additive model X = T + E + A:
+#' moving-average trend, seasonal effects, deseasonalised series and linear
+#' trend.
 #'
 #' @section Theory & Exam Note:
 #' Additive model  X_t = T + E + A  (trend-cycle T, seasonal E, accidental
@@ -300,11 +315,18 @@ pipsa_decompose_multiplicative <- function(x_ts) {
 #' 3) raw seasonal index of each season = mean of its E + A values
 #' 4) IVE = raw indices - mean(raw indices)  -> they ADD UP TO 0
 #' 5) deseasonalised series D_t = X_t - IVE_season
-#' 6) trend line D_t = a + b*t (t = 1..N) by least squares
-#' Forecast = (a + b*t) + IVE_season  (see forecast_timeseries).
+#' 6) trend line D_t = a + b * t (t = 1..N) by least squares
+#' Forecast = (a + b * t) + IVE_season  (see forecast_timeseries).
 #'
-#' @param x_ts Ts object (k = frequency, N >= 2k).
-#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular, Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b), Fitted_Trend).
+#' @param x_ts Time series (`ts` object) with at least two full years.
+#' @return List(type, k, N, start_position, Trend_Cycle, Seasonal_Irregular,
+#'   Seasonal_Indices, IVE, Deseasonalized_Series, Trend_Coefficients c(a, b),
+#'   Fitted_Trend).
+#' @examples
+#' sales <- ts(c(120, 80, 95, 150, 130, 88, 101, 162, 141, 93, 110, 175),
+#'   start = c(2021, 1), frequency = 4
+#' )
+#' pipsa_decompose_additive(sales)$Seasonal_Indices
 #' @export
 pipsa_decompose_additive <- function(x_ts) {
   # Step 1: Period k, number of data N, values and season (1..k) of each datum
@@ -335,22 +357,30 @@ pipsa_decompose_additive <- function(x_ts) {
   ))
 }
 
-#' Forecast timeseries
+#' Forecast from a seasonal decomposition
 #'
-#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#' Forecasts future periods by extending the linear trend and applying the
+#' seasonal index (or effect) of each season.
 #'
 #' @section Theory & Exam Note:
-#' Extends the trend line D_t = a + b*t to t = N+1, N+2, ... and puts the
+#' Extends the trend line D_t = a + b * t to t = N+1, N+2, ... and puts the
 #' seasonality back:
-#' multiplicative:  forecast_t = (a + b*t) * IVE_season(t)
-#' additive      :  forecast_t = (a + b*t) + IVE_season(t)
+#' multiplicative:  forecast_t = (a + b * t) * IVE_season(t)
+#' additive      :  forecast_t = (a + b * t) + IVE_season(t)
 #' season(t) = position inside the year of time t (the series does not
 #' have to start in season 1).
 #' Dependencies: a decomposition object (it is the input).
 #'
-#' @param decomp_obj Result of seasonal_decomposition_multiplicative() or seasonal_decomposition_additive().
-#' @param periods_future How many future periods.
+#' @param decomp_obj Result of `pipsa_decompose_multiplicative()` or
+#'   `pipsa_decompose_additive()`.
+#' @param periods_future Number of future periods to forecast.
 #' @return Data.frame with t, Trend, Seasonal_Index, Forecast.
+#' @examples
+#' sales <- ts(c(120, 80, 95, 150, 130, 88, 101, 162, 141, 93, 110, 175),
+#'   start = c(2021, 1), frequency = 4
+#' )
+#' decomp <- pipsa_decompose_multiplicative(sales)
+#' pipsa_forecast_timeseries(decomp, 4)
 #' @export
 pipsa_forecast_timeseries <- function(decomp_obj, periods_future) {
   # Step 1: Future times N+1, N+2, ...
@@ -365,9 +395,10 @@ pipsa_forecast_timeseries <- function(decomp_obj, periods_future) {
   return(data.frame(t = future_t, Trend = future_trend, Seasonal_Index = future_ive, Forecast = forecast_values))
 }
 
-#' Simple index
+#' Simple index numbers
 #'
-#' Simple index number: value of each period relative to the BASE period:
+#' Computes the simple index of each period relative to a base period
+#' (base = 100 by default).
 #'
 #' @section Theory & Exam Note:
 #' Simple index number: value of each period relative to the BASE period:
@@ -375,10 +406,13 @@ pipsa_forecast_timeseries <- function(decomp_obj, periods_future) {
 #' The base period always has index 100. I_t = 125 means +25% with
 #' respect to the base.
 #'
-#' @param x Values in time order.
-#' @param base_index POSITION (1, 2, 3.
-#' @param base Value given to the base (100).
+#' @param x Values of the series, in time order.
+#' @param base_index Position of the base period in `x` (default 1, the first
+#'   one).
+#' @param base Value of the index in the base period (default 100).
 #' @return A vector with the index of every period.
+#' @examples
+#' pipsa_simple_index(c(80, 100, 120), base_index = 2)
 #' @export
 pipsa_simple_index <- function(x, base_index = 1, base = 100) {
   # Step 1: I_t = X_t / X_base * 100

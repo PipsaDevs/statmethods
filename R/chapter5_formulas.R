@@ -359,10 +359,10 @@ pipsa_pmf_bernoulli <- function(p) {
 #' with support x in {0, 1, ..., n}.
 #'
 #' @section Theory & Exam Note:
-#' Sum of n independent Ber(p) trials: E\[X\] = n*p, Var(X) = n*p*q; reproductive
+#' Sum of n independent Ber(p) trials: E\[X\] = n * p, Var(X) = n * p * q; reproductive
 #' in n (B(n1, p) + B(n2, p) ~ B(n1 + n2, p)). For n > 30: approximates to
-#' Poisson P(n*p) if n*p < 5 (or P(n*q) if n*q < 5), and to Normal
-#' N(n*p, sqrt(n*p*q)) with +-0.5 continuity correction if n*p >= 5 and n*q >=
+#' Poisson P(n * p) if n * p < 5 (or P(n * q) if n * q < 5), and to Normal
+#' N(n * p, sqrt(n * p * q)) with +-0.5 continuity correction if n * p >= 5 and n * q >=
 #' 5.
 #'
 #' @param n Number of trials (positive integer)
@@ -636,10 +636,10 @@ pipsa_continuous_density_fn <- function(f, a, b) {
 #'
 #' @section Theory & Exam Note:
 #' Continuous analogue of discrete moments replacing sum() by integral():
-#' E\[X\] = integral x*f(x) dx and Var(X) = E\[X^2\] - (E\[X\])^2.
+#' E\[X\] = integral x * f(x) dx and Var(X) = E\[X^2\] - (E\[X\])^2.
 #' Key continuous models: U\[a, b\] has mean (a+b)/2 and var (b-a)^2/12;
 #' Normal N(mu, sigma) standardizes via Z = (X - mu)/sigma ~ N(0, 1) (68/95/99
-#' rule); CLT gives Sn ~ N(n*mu, sigma*sqrt(n)) and Xbar ~ N(mu, sigma/sqrt(n)).
+#' rule); CLT gives Sn ~ N(n * mu, sigma * sqrt(n)) and Xbar ~ N(mu, sigma/sqrt(n)).
 #'
 #' @param f The continuous probability function
 #' @param a Lower limit of support (default is -Inf)

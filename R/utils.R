@@ -72,7 +72,7 @@ pipsa_trunc4 <- function(x) {
 #' Dependencies: none (self-contained).
 #'
 #' @param x Numeric, vector, or list/data.frame.
-#' @param label Optional text.
+#' @param label Optional text printed before the values.
 #' @param digits Significant digits used for the exact values (default 15).
 #' @return Prints summary to console and returns x invisibly.
 #' @examples
@@ -128,7 +128,8 @@ pipsa_show <- function(x, label = "", digits = 15) {
 #' Replaces Unicode minus and non-breaking spaces.
 #' If your copied text uses decimal commas ("12,5 13,2"), set dec = ",".
 #'
-#' @param text_string Character.
+#' @param text_string Character string with the numbers as copied from Moodle or
+#'   a PDF.
 #' @param dec "." default or ",".
 #' @return Numeric vector.
 #' @examples
@@ -240,8 +241,8 @@ pipsa_plot_from_model <- function(
 #'
 #' Gets coordinates for a point and plots it
 #'
-#' @param x x coordinate
-#' @param y y coordinate
+#' @param x X coordinate of the point.
+#' @param y Y coordinate of the point.
 #' @param color The color of the point
 #' @param pch The "shape" of the point
 #' @param cex The "thickness" of the point

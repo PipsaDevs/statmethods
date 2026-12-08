@@ -7,8 +7,8 @@
 #' @param x The vector with raw numeric values
 #' @param y The desired quantile(s), either in percentage or in decimal
 #'   format; a vector gives several quantiles at once
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The quantile y of x
 #' @examples
 #' pipsa_quantile(c(1, 1, 2, 5, -54, 9, 67), 0.25)
@@ -25,6 +25,12 @@ pipsa_quantile <- function(x, y, ni = NULL) {
 #' Percentile
 #'
 #' Alias function of the quantile function
+#'
+#' @param x The vector with raw numeric values
+#' @param y The desired percentile, in percentage (e.g. 90) or decimal format
+#' @return The percentile y of x
+#' @examples
+#' pipsa_percentile(c(1, 1, 2, 5, -54, 9, 67), 90)
 #' @export
 pipsa_percentile <- function(x, y) {
   # alias function
@@ -81,8 +87,8 @@ pipsa_absolute_freq <- function(x) table(x)
 #' Computes the mode (most frequent value) of a numeric sample.
 #'
 #' @param x A numeric vector.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @param all Logical; if `TRUE`, return every mode when several values share
 #'   the highest frequency (default `FALSE`: only the smallest one).
 #' @return The mode of the vector provided
@@ -105,8 +111,8 @@ pipsa_stat_mode <- function(x, ni = NULL, all = FALSE) {
 #' Computes the Interquartile Range of a given array
 #'
 #' @param x A vector of values
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The Interquartile Range of said array
 #' @examples
 #' pipsa_iqr(c(1, 2, 3, 4, 5))
@@ -222,8 +228,8 @@ pipsa_mse <- function(x, p = mean(x)) {
 #' Computes the population variance (divided by N, not quasi-variance N-1).
 #'
 #' @param x A numeric vector.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The population variance.
 #' @examples
 #' pipsa_variance(c(1, 2, 3, 4, 5))
@@ -239,8 +245,8 @@ pipsa_variance <- function(x, ni = NULL) {
 #' Computes the population standard deviation (sqrt of population variance).
 #'
 #' @param x A numeric vector.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The population standard deviation.
 #' @examples
 #' pipsa_std_deviation(c(1, 2, 3, 4, 5))
@@ -269,8 +275,8 @@ pipsa_std_variable <- function(x) {
 #' Computes the Pearson coefficient of variation: cv = std_dev / |mean|.
 #'
 #' @param x A numeric vector.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The coefficient of variation.
 #' @examples
 #' pipsa_cv(c(10, 20, 30, 40, 50))
@@ -291,8 +297,8 @@ pipsa_cv <- function(x, ni = NULL) {
 #' @param x A numeric vector.
 #' @param r Integer order of the moment; a vector gives several orders at once.
 #' @param c Reference numeric constant.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The moment value (one per order in `r`).
 #' @examples
 #' pipsa_moment(c(1, 2, 3, 4, 5), r = 2, c = 0)
@@ -312,8 +318,8 @@ pipsa_moment <- function(x, r, c, ni = NULL) {
 #'
 #' @param x A numeric vector.
 #' @param r Integer order of the moment; a vector gives several orders at once.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The ordinary moment value (one per order in `r`).
 #' @examples
 #' pipsa_ord_moment(c(1, 2, 3, 4, 5), r = 2)
@@ -328,8 +334,8 @@ pipsa_ord_moment <- function(x, r, ni = NULL) pipsa_moment(x, r, 0, ni)
 #'
 #' @param x A numeric vector.
 #' @param r Integer order of the moment; a vector gives several orders at once.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The central moment value (one per order in `r`).
 #' @examples
 #' pipsa_cnt_moment(c(1, 2, 3, 4, 5), r = 2)
@@ -374,8 +380,8 @@ pipsa_p_skewness <- function(x, interpretation = FALSE) {
 #' @param x A numeric vector.
 #' @param interpretation Set to FALSE by default,
 #' set to TRUE if you want the interpretation of the value
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The Fisher skewness coefficient.
 #' @examples
 #' pipsa_f_skewness(c(1, 2, 3, 4, 5))
@@ -404,8 +410,8 @@ pipsa_f_skewness <- function(x, interpretation = FALSE, ni = NULL) {
 #' @param x A numeric vector.
 #' @param interpretation Set to FALSE by default, set to TRUE to also print
 #'   whether the distribution is leptokurtic, mesokurtic or platykurtic.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The excess kurtosis value.
 #' @examples
 #' pipsa_kurtosis(c(1, 2, 3, 4, 5))
@@ -429,15 +435,16 @@ pipsa_kurtosis <- function(x, interpretation = FALSE, ni = NULL) {
 #' Detect Moderate and Extreme Outliers using Interquartile Range
 #'
 #' @param x A numeric vector of observations.
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @param exclusive Logical; if `TRUE`, `moderate_outliers` only holds values
-#'   between the 1.5*IQR and 3*IQR fences, as in the course definition. The
+#'   between the 1.5 * IQR and 3 * IQR fences, as in the course definition. The
 #'   default `FALSE` also lists the extreme outliers there.
 #' @return A list containing moderate and extreme outliers.
 #' @examples
 #' pipsa_detect_outliers(c(1, 2, 3, 4, 5, 100, 200))
-#' pipsa_detect_outliers(c(1:8, 17, 40), exclusive = TRUE) # 17 moderate, 40 extreme
+#' # 17 is a moderate outlier and 40 an extreme one
+#' pipsa_detect_outliers(c(1:8, 17, 40), exclusive = TRUE)
 #' @export
 pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
   if (!is.null(ni)) x <- rep(x, ni)
@@ -469,9 +476,9 @@ pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
 #'
 #' Computes the root mean square AKA the quadratic mean
 #'
-#' @param x Raw data vector
-#' @param ni Optional absolute frequencies n_i of each value in `x` (non-negative
-#'   integers); each value is then counted `ni` times.
+#' @param x Numeric vector of raw data, or the distinct values if `ni` is given
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The root mean square, sqrt(mean(x^2)).
 #' @examples
 #' pipsa_rms(c(2, 0, 0, 4, 6, 9, 6, 7, 6, 6, 1))
@@ -494,8 +501,12 @@ pipsa_rms <- function(x, ni = NULL) {
 #' @param N_prev The value in the cumulative absolute
 #' frequencies such that N_prev <= cN
 #' @param ni Absolute frequency of the interval
-#' @param ai Interval width
-#'
+#' @param ai Width a_i of the quantile class.
+#' @return The quantile value, L + ((c * N - N_prev) / ni) * ai.
+#' @examples
+#' # 25% quantile of the classes [0,10) [10,20) [20,40) with n_i = 5, 8, 7:
+#' # N = 20, c*N = 5, the class is [10, 20), N_prev = 5
+#' pipsa_quantile_continuous(0.25, N = 20, L = 10, N_prev = 5, ni = 8, ai = 10)
 #' @export
 pipsa_quantile_continuous <- function(c, N, L, N_prev, ni, ai) {
   L + ((c * N - N_prev) / ni) * ai
@@ -532,7 +543,8 @@ pipsa_generate_vector_with_frequencies <- function(x, n) {
 #' array to the screen (and also returns info)
 #'
 #' @param x A numeric vector
-#' @param print Boolean to determine whether or not to print info to the screen. Default is True
+#' @param print Boolean to determine whether or not to print info to the screen.
+#'   Default is True
 #' @return A list with the mean, median, mode,
 #' iqr, variance, standard deviation, coefficient of variation,
 #' skewness, kurtosis, and outliers
@@ -621,7 +633,8 @@ pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
 
 #' Frequency table
 #'
-#' One row per different value x_i:
+#' Builds the frequency table of a discrete variable: absolute (n_i),
+#' relative (f_i) and cumulative (N_i, F_i) frequencies of each value.
 #'
 #' @section Theory & Exam Note:
 #' One row per different value x_i:
@@ -629,9 +642,13 @@ pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
 #' N_i = n_1 + ... + n_i             F_i = N_i / N
 #' with N = sum(n_i). The last N_i is N and the last F_i is 1.
 #'
-#' @param x Raw data (or the values x_i if ni is given).
-#' @param ni Frequencies.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
 #' @return Data.frame with columns x_i, n_i, f_i, N_i, F_i.
+#' @examples
+#' pipsa_freq_table(c(2, 1, 3, 2, 2, 1))
+#' pipsa_freq_table(c(0, 1, 2), ni = c(4, 5, 1))
 #' @export
 pipsa_freq_table <- function(x, ni = NULL) {
   # Step 1: Values x_i and absolute frequencies n_i (sorted by x_i)
@@ -652,21 +669,27 @@ pipsa_freq_table <- function(x, ni = NULL) {
   return(table_result)
 }
 
-#' Frequency table intervals
+#' Frequency table of grouped data
 #'
-#' Data grouped in classes [L_(i-1), L_i):
+#' Builds the frequency table of data grouped in classes, with class marks,
+#' widths a_i and histogram heights h_i = n_i / a_i.
 #'
 #' @section Theory & Exam Note:
-#' Data grouped in classes [L_(i-1), L_i):
+#' Data grouped in classes \[L_(i-1), L_i):
 #' class mark  x_i = (L_(i-1) + L_i) / 2
 #' width       a_i = L_i - L_(i-1)
 #' height      h_i = n_i / a_i      (histogram density, area = n_i)
 #' f_i = n_i / N,  N_i = cumulative n_i,  F_i = N_i / N
 #'
-#' @param L_inf Numeric vector of lower class limits.
-#' @param L_sup Lower and upper limits.
-#' @param ni Frequency of each class.
+#' @param L_inf Numeric vector of lower class limits L_(i-1).
+#' @param L_sup Numeric vector of upper class limits L_i.
+#' @param ni Absolute frequency n_i of each class.
 #' @return Data.frame with L_inf, L_sup, x_i, n_i, f_i, N_i, F_i, a_i, h_i.
+#' @examples
+#' L_inf <- c(0, 10, 20)
+#' L_sup <- c(10, 20, 40)
+#' ni <- c(5, 8, 7)
+#' pipsa_freq_table_intervals(L_inf, L_sup, ni)
 #' @export
 pipsa_freq_table_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Class marks, widths and total N
@@ -686,18 +709,22 @@ pipsa_freq_table_intervals <- function(L_inf, L_sup, ni) {
   return(table_result)
 }
 
-#' Mean desc
+#' Arithmetic mean
 #'
-#' Arithmetic mean = centre of gravity of the data:
+#' Computes the arithmetic mean of raw data or of a frequency table.
 #'
 #' @section Theory & Exam Note:
 #' Arithmetic mean = centre of gravity of the data:
 #' mean = sum(n_i * x_i) / N        (N = sum(n_i))
 #' For grouped data use the class marks as x_i.
 #'
-#' @param x Raw data (or values x_i).
-#' @param ni Optional frequencies.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
 #' @return One number: the mean.
+#' @examples
+#' pipsa_mean(c(2, 4, 4, 5, 7))
+#' pipsa_mean(c(0, 1, 2), ni = c(4, 5, 1))
 #' @export
 pipsa_mean <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
@@ -714,19 +741,24 @@ pipsa_mean <- function(x, ni = NULL) {
   return(mean_x)
 }
 
-#' Median desc
+#' Median
 #'
-#' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
+#' Computes the median of raw data or of a frequency table, using the
+#' course rule for discrete data (quantile type 2).
 #'
 #' @section Theory & Exam Note:
 #' Median = quantile of order p = 0.5 with the UMA rule  c*N = E + D
-#' (see quantile_discrete): D > 0 -> x_(E+1);  D = 0 -> (x_E + x_(E+1))/2.
+#' (see pipsa_quantile): D > 0 -> x_(E+1);  D = 0 -> (x_E + x_(E+1))/2.
 #' R's median() gives the same for raw data, but use this for tables.
-#' Dependencies: quantile_discrete().
+#' Dependencies: pipsa_quantile().
 #'
-#' @param x Raw data (or values x_i).
-#' @param ni Optional frequencies.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
 #' @return One number: the median.
+#' @examples
+#' pipsa_median(c(2, 4, 4, 5, 7, 9))
+#' pipsa_median(c(0, 1, 2), ni = c(4, 5, 1))
 #' @export
 pipsa_median <- function(x, ni = NULL) {
   # Step 1: The median is the quantile of order 0.5
@@ -734,19 +766,25 @@ pipsa_median <- function(x, ni = NULL) {
   return(median_x)
 }
 
-#' Median continuous
+#' Median of grouped data
 #'
-#' Grouped data. Median class = first class with N_i >= N/2. Inside it,
+#' Computes the median of data grouped in classes by interpolating inside
+#' the median class.
 #'
 #' @section Theory & Exam Note:
 #' Grouped data. Median class = first class with N_i >= N/2. Inside it,
 #' linear interpolation:
 #' Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
 #'
-#' @param L_inf Numeric vector of lower class limits.
-#' @param L_sup Class limits.
-#' @param ni Class frequencies.
+#' @param L_inf Numeric vector of lower class limits L_(i-1).
+#' @param L_sup Numeric vector of upper class limits L_i.
+#' @param ni Absolute frequency n_i of each class.
 #' @return One number: the median.
+#' @examples
+#' L_inf <- c(0, 10, 20)
+#' L_sup <- c(10, 20, 40)
+#' ni <- c(5, 8, 7)
+#' pipsa_median_intervals(L_inf, L_sup, ni)
 #' @export
 pipsa_median_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
@@ -761,22 +799,29 @@ pipsa_median_intervals <- function(L_inf, L_sup, ni) {
   return(median_x)
 }
 
-#' Quantile continuous
+#' Quantiles of grouped data
 #'
-#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#' Computes one or several quantiles of data grouped in classes by
+#' interpolating inside the quantile class.
 #'
 #' @section Theory & Exam Note:
-#' Grouped data. Quantile class = first class with N_i >= p*N. Inside it
+#' Grouped data. Quantile class = first class with N_i >= p * N. Inside it
 #' interpolate linearly:
-#' Q_p = L_(i-1) + ( (p*N - N_(i-1)) / n_i ) * a_i
+#' Q_p = L_(i-1) + ( (p * N - N_(i-1)) / n_i ) * a_i
 #' L_(i-1) = lower limit, N_(i-1) = cumulative frequency of the previous
 #' class, n_i = frequency of the class, a_i = its width.
 #'
-#' @param L_inf Numeric vector of lower class limits.
-#' @param L_sup Class limits.
-#' @param ni Class frequencies.
-#' @param p One or several orders in [0, 1].
+#' @param L_inf Numeric vector of lower class limits L_(i-1).
+#' @param L_sup Numeric vector of upper class limits L_i.
+#' @param ni Absolute frequency n_i of each class.
+#' @param p One or several quantile orders between 0 and 1.
 #' @return A named vector with the quantiles.
+#' @examples
+#' L_inf <- c(0, 10, 20)
+#' L_sup <- c(10, 20, 40)
+#' ni <- c(5, 8, 7)
+#' pipsa_quantile_intervals(L_inf, L_sup, ni, 0.25)
+#' pipsa_quantile_intervals(L_inf, L_sup, ni, c(0.25, 0.5, 0.75))
 #' @export
 pipsa_quantile_intervals <- function(L_inf, L_sup, ni, p) {
   # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
@@ -795,9 +840,10 @@ pipsa_quantile_intervals <- function(L_inf, L_sup, ni, p) {
   return(result)
 }
 
-#' Mode intervals
+#' Mode of grouped data
 #'
-#' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
+#' Computes the mode(s) of data grouped in classes, using the class with the
+#' highest histogram height (not the highest frequency when widths differ).
 #'
 #' @section Theory & Exam Note:
 #' Modal class = class with the highest HEIGHT h_i = n_i / a_i (not the
@@ -807,10 +853,15 @@ pipsa_quantile_intervals <- function(L_inf, L_sup, ni, p) {
 #' Outside the table the heights are 0. Several classes with the same
 #' maximum height give several modes.
 #'
-#' @param L_inf Numeric vector of lower class limits.
-#' @param L_sup Class limits (in increasing order).
-#' @param ni Frequencies.
+#' @param L_inf Numeric vector of lower class limits L_(i-1).
+#' @param L_sup Numeric vector of upper class limits L_i.
+#' @param ni Absolute frequency n_i of each class.
 #' @return A numeric vector with the mode(s).
+#' @examples
+#' L_inf <- c(0, 10, 20)
+#' L_sup <- c(10, 20, 40)
+#' ni <- c(5, 8, 7)
+#' pipsa_mode_intervals(L_inf, L_sup, ni) # 14
 #' @export
 pipsa_mode_intervals <- function(L_inf, L_sup, ni) {
   # Step 1: Widths and heights h_i = n_i / a_i
@@ -830,18 +881,23 @@ pipsa_mode_intervals <- function(L_inf, L_sup, ni) {
   return(modes)
 }
 
-#' Quasi variance
+#' Quasi-variance
 #'
-#' Quasi-variance (sample variance) divides by N - 1:
+#' Computes the quasi-variance (sample variance dividing by N - 1) of raw
+#' data or of a frequency table.
 #'
 #' @section Theory & Exam Note:
 #' Quasi-variance (sample variance) divides by N - 1:
 #' s^2 = sum( n_i * (x_i - mean)^2 ) / (N - 1) = N / (N - 1) * s_n^2
 #' For raw data it equals R's var().
 #'
-#' @param x Raw data (or values x_i).
-#' @param ni Optional frequencies.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
 #' @return One number: the quasi-variance (N >= 2).
+#' @examples
+#' pipsa_quasi_variance(c(2, 4, 4, 5, 7))
+#' pipsa_quasi_variance(c(0, 1, 2), ni = c(4, 5, 1))
 #' @export
 pipsa_quasi_variance <- function(x, ni = NULL) {
   # Step 1: Values x_i and frequencies n_i
@@ -859,17 +915,21 @@ pipsa_quasi_variance <- function(x, ni = NULL) {
   return(quasi_var_x)
 }
 
-#' Range desc
+#' Range
 #'
-#' Range = distance between the extremes:  R = max(x) - min(x)
+#' Computes the range, max(x) - min(x), of raw data or of a frequency
+#' table (values with frequency 0 are ignored).
 #'
 #' @section Theory & Exam Note:
 #' Range = distance between the extremes:  R = max(x) - min(x)
 #' (only values with frequency > 0 count).
 #'
-#' @param x Raw data (or values x_i).
-#' @param ni Optional frequencies.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
 #' @return One number: the range.
+#' @examples
+#' pipsa_range(c(2, 4, 4, 5, 7))
 #' @export
 pipsa_range <- function(x, ni = NULL) {
   # Step 1: Keep the values that really appear
@@ -879,19 +939,22 @@ pipsa_range <- function(x, ni = NULL) {
   return(range_x)
 }
 
-#' Destandarizar z
+#' Undo a standardisation
 #'
-#' Inverse of z = (X - mean) / s_n :
+#' Turns standardised values z back into values of the original variable:
+#' x = mean + z * sd.
 #'
 #' @section Theory & Exam Note:
 #' Inverse of z = (X - mean) / s_n :
 #' X = mean_x + z_score * sd_x
 #' Use it when the exam gives the z value and asks for the original datum.
 #'
-#' @param z_score Standardised value(s).
-#' @param mean_x Parameter `mean_x` (see Details).
-#' @param sd_x Mean and standard deviation of the original variable.
+#' @param z_score Standardised value(s) z.
+#' @param mean_x Mean of the original variable X.
+#' @param sd_x Standard deviation of X (dividing by N).
 #' @return The original value(s).
+#' @examples
+#' pipsa_destandardize_z(c(-1, 0, 1.5), mean_x = 50, sd_x = 4)
 #' @export
 pipsa_destandardize_z <- function(z_score, mean_x, sd_x) {
   # Step 1: X = mean + z * sd
@@ -899,9 +962,10 @@ pipsa_destandardize_z <- function(z_score, mean_x, sd_x) {
   return(original_values)
 }
 
-#' Transform linear variable
+#' Mean and variance after a linear change
 #'
-#' Linear change of variable  Y = a*X + b :
+#' Computes the mean, variance and standard deviation of Y = a*X + b from
+#' those of X.
 #'
 #' @section Theory & Exam Note:
 #' Linear change of variable  Y = a*X + b :
@@ -910,11 +974,13 @@ pipsa_destandardize_z <- function(z_score, mean_x, sd_x) {
 #' not change the dispersion)
 #' s_Y    = |a| * s_X
 #'
-#' @param mean_x Parameter `mean_x` (see Details).
-#' @param var_x Mean and variance of X.
-#' @param a Lower bound or first parameter.
-#' @param b Coefficients.
+#' @param mean_x Mean of X.
+#' @param var_x Variance of X (dividing by N).
+#' @param a Coefficient that multiplies X.
+#' @param b Constant added to a*X.
 #' @return List(mean_y, var_y, sd_y).
+#' @examples
+#' pipsa_linear_transform_stats(mean_x = 10, var_x = 4, a = 3, b = 2)
 #' @export
 pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
   # Step 1: New mean
@@ -925,9 +991,10 @@ pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
   return(list(mean_y = mean_y, var_y = var_y, sd_y = sd_y))
 }
 
-#' Check symmetry criteria
+#' Symmetry criteria
 #'
-#' Three classical criteria to judge the shape of a distribution:
+#' Judges the symmetry of a distribution with three classical criteria:
+#' mean vs mode, quartiles around the median, and Fisher's skewness g1.
 #'
 #' @section Theory & Exam Note:
 #' Three classical criteria to judge the shape of a distribution:
@@ -938,12 +1005,17 @@ pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
 #' positive asymmetry.
 #' 3) Fisher skewness g1 = mu_3 / s_n^3: 0 symmetric, > 0 positive,
 #' < 0 negative.
-#' Dependencies: mean_desc(), median_desc(), mode_desc(),
-#' quantile_discrete(), skewness_fisher().
+#' Dependencies: pipsa_mean(), pipsa_median(), pipsa_stat_mode(),
+#' pipsa_quantile(), pipsa_f_skewness().
 #'
-#' @param x Raw data (or values x_i).
-#' @param ni Optional frequencies.
-#' @return List(mean, median, modes, Q1, Q3, Q3_minus_Me, Me_minus_Q1, g1, criterion_mean_median, criterion_mean_mode, criterion_quartiles, criterion_fisher); the last four are texts.
+#' @param x Numeric vector of raw data, or the distinct values x_i if `ni` is
+#'   given.
+#' @param ni Optional absolute frequencies n_i of each value in `x`.
+#' @return List(mean, median, modes, Q1, Q3, Q3_minus_Me, Me_minus_Q1, g1,
+#'   criterion_mean_median, criterion_mean_mode, criterion_quartiles,
+#'   criterion_fisher); the last four are texts.
+#' @examples
+#' pipsa_symmetry_criteria(c(1, 2, 3, 4), ni = c(5, 9, 4, 2))
 #' @export
 pipsa_symmetry_criteria <- function(x, ni = NULL) {
   # Step 1: Mean, median, mode(s), quartiles and Fisher skewness
@@ -967,9 +1039,10 @@ pipsa_symmetry_criteria <- function(x, ni = NULL) {
   ))
 }
 
-#' Reconstruct histogram
+#' Frequencies from a histogram
 #'
-#' In a histogram the AREA of each bar is the frequency:
+#' Rebuilds the frequency table from the bar heights and class widths of a
+#' histogram (the area of each bar is its frequency).
 #'
 #' @section Theory & Exam Note:
 #' In a histogram the AREA of each bar is the frequency:
@@ -984,10 +1057,13 @@ pipsa_symmetry_criteria <- function(x, ni = NULL) {
 #' f_i, N_i and F_i are still correct whatever the total is.
 #' Then f_i = n_i / total and N_i, F_i are the cumulative columns.
 #'
-#' @param h_i Bar heights.
-#' @param a_i Class widths.
-#' @param N Optional total.
+#' @param h_i Heights of the bars.
+#' @param a_i Widths of the classes.
+#' @param N Optional total number of data, when the heights are relative
+#'   (density) instead of absolute.
 #' @return Data.frame with columns h_i, a_i, n_i, f_i, N_i, F_i.
+#' @examples
+#' pipsa_reconstruct_histogram(c(0.5, 1.2, 0.4), c(10, 10, 20))
 #' @export
 pipsa_reconstruct_histogram <- function(h_i, a_i, N = NULL) {
   # Step 1: Absolute frequency = area of each bar
@@ -1003,9 +1079,10 @@ pipsa_reconstruct_histogram <- function(h_i, a_i, N = NULL) {
   return(table_result)
 }
 
-#' Deduce sample two obs
+#' Two observations from their mean and deviation
 #'
-#' Sample of N = 2 observations x1, x2:
+#' Finds the two observations x1 <= x2 of a sample of size 2 from its mean
+#' and standard deviation.
 #'
 #' @section Theory & Exam Note:
 #' Sample of N = 2 observations x1, x2:
@@ -1017,9 +1094,11 @@ pipsa_reconstruct_histogram <- function(h_i, a_i, N = NULL) {
 #' If the exam gives the QUASI-standard deviation s (divides by N - 1 = 1),
 #' first convert it: sd_val = s / sqrt(2).
 #'
-#' @param mean_val Mean.
-#' @param sd_val Standard deviation (divides by N).
+#' @param mean_val Mean of the two observations.
+#' @param sd_val Standard deviation of the two observations (dividing by N).
 #' @return The vector c(x1, x2) with x1 <= x2.
+#' @examples
+#' pipsa_deduce_sample_two_obs(mean_val = 5, sd_val = 2) # 3 7
 #' @export
 pipsa_deduce_sample_two_obs <- function(mean_val, sd_val) {
   # Step 1: Smaller observation = mean - sd
@@ -1029,27 +1108,30 @@ pipsa_deduce_sample_two_obs <- function(mean_val, sd_val) {
   return(c(x1, x2))
 }
 
-#' Deduce sample three obs
+#' Three observations from mean, variance and one value
 #'
-#' Sample of N = 3 observations x1, x2, x3 with known mean, variance
+#' Finds the two missing observations of a sample of size 3 from its mean,
+#' variance and one known observation.
 #'
 #' @section Theory & Exam Note:
 #' Sample of N = 3 observations x1, x2, x3 with known mean, variance
 #' (divides by N) and one datum x1. Two unknowns, two equations:
-#' sum x   = 3 * mean            ->  S = x2 + x3   = 3*mean - x1
-#' sum x^2 = 3 * (var + mean^2)  ->  Q = x2^2 + x3^2 = 3*(var + mean^2) - x1^2
-#' From (x2 + x3)^2 = x2^2 + x3^2 + 2*x2*x3 we get the product:
+#' sum x   = 3 * mean            ->  S = x2 + x3   = 3 * mean - x1
+#' sum x^2 = 3 * (var + mean^2)  ->  Q = x2^2 + x3^2 = 3 * (var + mean^2) - x1^2
+#' From (x2 + x3)^2 = x2^2 + x3^2 + 2 * x2 * x3 we get the product:
 #' P = x2 * x3 = (S^2 - Q) / 2
-#' so x2 and x3 are the two roots of the quadratic  u^2 - S*u + P = 0:
-#' u = (S -/+ sqrt(S^2 - 4*P)) / 2
+#' so x2 and x3 are the two roots of the quadratic  u^2 - S * u + P = 0:
+#' u = (S -/+ sqrt(S^2 - 4 * P)) / 2
 #' If the exam gives the quasi-variance, first use var = quasi_var * 2 / 3.
-#' If S^2 - 4*P < 0 there is no real solution (R returns NaN). A tiny
+#' If S^2 - 4 * P < 0 there is no real solution (R returns NaN). A tiny
 #' negative value caused only by decimals (x2 = x3) is treated as 0.
 #'
-#' @param mean_val Mean.
-#' @param var_val Variance (divides by N).
-#' @param x1 Known datum.
+#' @param mean_val Mean of the three observations.
+#' @param var_val Variance of the three observations (dividing by N).
+#' @param x1 The known observation.
 #' @return The named vector c(x1, x2, x3) with x2 <= x3.
+#' @examples
+#' pipsa_deduce_sample_three_obs(mean_val = 4, var_val = 2, x1 = 3)
 #' @export
 pipsa_deduce_sample_three_obs <- function(mean_val, var_val, x1) {
   # Step 1: Sum S and sum of squares Q of the two unknown data
@@ -1065,28 +1147,31 @@ pipsa_deduce_sample_three_obs <- function(mean_val, var_val, x1) {
   return(c(x1 = x1, x2 = x2, x3 = x3))
 }
 
-#' Combined mean variance
+#' Mean and variance of two joined groups
 #'
-#' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
+#' Computes the mean and variance of the sample formed by joining two
+#' groups, from the size, mean and variance of each group.
 #'
 #' @section Theory & Exam Note:
 #' Two groups (sizes n1, n2) are joined in one sample of N = n1 + n2:
-#' global mean   = (n1*mean1 + n2*mean2) / N
-#' var_intra     = (n1*var1 + n2*var2) / N               (inside the groups)
-#' var_inter     = (n1*(mean1 - mean_g)^2 + n2*(mean2 - mean_g)^2) / N
+#' global mean   = (n1 * mean1 + n2 * mean2) / N
+#' var_intra     = (n1 * var1 + n2 * var2) / N               (inside the groups)
+#' var_inter     = (n1 * (mean1 - mean_g)^2 + n2 * (mean2 - mean_g)^2) / N
 #' (between the groups)
 #' var_global    = var_intra + var_inter
 #' Why it works: the total variability = average variability inside each
 #' group + variability of the group means around the global mean.
 #' All variances divide by N (UMA rule).
 #'
-#' @param n1 Parameter `n1` (see Details).
-#' @param mean1 Parameter `mean1` (see Details).
-#' @param var1 Size, mean and variance of group 1.
-#' @param n2 Parameter `n2` (see Details).
-#' @param mean2 Parameter `mean2` (see Details).
-#' @param var2 Size, mean and variance of group 2.
+#' @param n1 Size of group 1.
+#' @param mean1 Mean of group 1.
+#' @param var1 Variance of group 1 (dividing by n1).
+#' @param n2 Size of group 2.
+#' @param mean2 Mean of group 2.
+#' @param var2 Variance of group 2 (dividing by n2).
 #' @return List(N, mean_global, var_intra, var_inter, var_global, sd_global).
+#' @examples
+#' pipsa_combined_mean_variance(20, 5, 4, 30, 7, 9)
 #' @export
 pipsa_combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
   # Step 1: Total size and global mean
@@ -1104,9 +1189,10 @@ pipsa_combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
   ))
 }
 
-#' Correct erroneous data
+#' Correct a wrong observation
 #'
-#' The mean and variance of the wrong sample let us rebuild the two sums:
+#' Recomputes the mean and variance of a sample after replacing (or
+#' removing) a wrong observation, without the raw data.
 #'
 #' @section Theory & Exam Note:
 #' The mean and variance of the wrong sample let us rebuild the two sums:
@@ -1115,18 +1201,24 @@ pipsa_combined_mean_variance <- function(n1, mean1, var1, n2, mean2, var2) {
 #' Replace the wrong value x_old by the right one x_new:
 #' sum x_new   = sum x   - x_old   + x_new
 #' sum x^2_new = sum x^2 - x_old^2 + x_new^2          (N does not change)
-#' If x_old must only be REMOVED (x_new = NULL) nothing is added and N_new = N - 1.
+#' If x_old must only be REMOVED (x_new = NULL) nothing is added and N_new = N -
+#' 1.
 #' Then:  mean_new = sum x_new / N_new
 #' var_new  = sum x^2_new / N_new - mean_new^2
 #' var_old divides by N. If the exam gives the quasi-variance, first use
 #' var_old = quasi_var * (N - 1) / N.
 #'
 #' @param N Size of the wrong sample.
-#' @param mean_old Parameter `mean_old` (see Details).
-#' @param var_old Its mean and variance.
-#' @param x_old The erroneous value.
-#' @param x_new The right value (NULL = remove x_old).
-#' @return List(N_new, sum_x_old, sum_x2_old, sum_x_new, sum_x2_new, mean_new, var_new, sd_new).
+#' @param mean_old Mean of the wrong sample.
+#' @param var_old Variance of the wrong sample (dividing by N).
+#' @param x_old The wrong value.
+#' @param x_new The right value, or `NULL` to remove `x_old`.
+#' @return List(N_new, sum_x_old, sum_x2_old, sum_x_new, sum_x2_new, mean_new,
+#'   var_new, sd_new).
+#' @examples
+#' pipsa_correct_erroneous_data(
+#'   N = 20, mean_old = 10, var_old = 4, x_old = 13, x_new = 31
+#' )
 #' @export
 pipsa_correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NULL) {
   # Step 1: Rebuild sum(x) and sum(x^2) of the wrong sample
@@ -1148,12 +1240,13 @@ pipsa_correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NU
   ))
 }
 
-#' Proportion above threshold
+#' Proportion of grouped data above a value
 #'
-#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#' Estimates how many data of a grouped table are above a threshold,
+#' assuming the data are spread uniformly inside each class.
 #'
 #' @section Theory & Exam Note:
-#' Data grouped in classes [L_(i-1), L_i). Inside each class the data are
+#' Data grouped in classes \[L_(i-1), L_i). Inside each class the data are
 #' assumed UNIFORMLY spread, so the part of the class above the threshold t
 #' is proportional to the length above t:
 #' share_i = (L_i - t) / a_i       (a_i = L_i - L_(i-1))
@@ -1162,11 +1255,16 @@ pipsa_correct_erroneous_data <- function(N, mean_old, var_old, x_old, x_new = NU
 #' proportion = n_above / N        percentage = 100 * proportion
 #' For the part BELOW the threshold use 1 - proportion.
 #'
-#' @param L_inf Numeric vector of lower class limits.
-#' @param L_sup Lower and upper class limits.
-#' @param ni Class frequencies.
-#' @param threshold The value t.
+#' @param L_inf Numeric vector of lower class limits L_(i-1).
+#' @param L_sup Numeric vector of upper class limits L_i.
+#' @param ni Absolute frequency n_i of each class.
+#' @param threshold Value t; the result counts the data above it.
 #' @return List(N, n_above, proportion, percentage).
+#' @examples
+#' L_inf <- c(0, 10, 20)
+#' L_sup <- c(10, 20, 40)
+#' ni <- c(5, 8, 7)
+#' pipsa_prop_above_threshold(L_inf, L_sup, ni, threshold = 15)
 #' @export
 pipsa_prop_above_threshold <- function(L_inf, L_sup, ni, threshold) {
   # Step 1: Class widths and total N
@@ -1180,9 +1278,10 @@ pipsa_prop_above_threshold <- function(L_inf, L_sup, ni, threshold) {
   return(list(N = N, n_above = n_above, proportion = proportion, percentage = 100 * proportion))
 }
 
-#' Deduce linear transform params
+#' Linear change from means and deviations
 #'
-#' If Y = a*X + b, the mean and the standard deviation transform as:
+#' Finds a and b of Y = a*X + b from the means and standard deviations of
+#' X and Y.
 #'
 #' @section Theory & Exam Note:
 #' If Y = a*X + b, the mean and the standard deviation transform as:
@@ -1193,11 +1292,13 @@ pipsa_prop_above_threshold <- function(L_inf, L_sup, ni, threshold) {
 #' a = sd_y / sd_x
 #' b = mean_y - a * mean_x
 #'
-#' @param mean_x Parameter `mean_x` (see Details).
-#' @param sd_x Mean and standard deviation of X.
-#' @param mean_y Parameter `mean_y` (see Details).
-#' @param sd_y Mean and standard deviation of Y.
+#' @param mean_x Mean of X.
+#' @param sd_x Standard deviation of X.
+#' @param mean_y Mean of Y.
+#' @param sd_y Standard deviation of Y.
 #' @return List(a, b) for Y = a*X + b.
+#' @examples
+#' pipsa_deduce_linear_transform(mean_x = 10, sd_x = 2, mean_y = 50, sd_y = 6)
 #' @export
 pipsa_deduce_linear_transform <- function(mean_x, sd_x, mean_y, sd_y) {
   # Step 1: Slope a = sd_y / sd_x
