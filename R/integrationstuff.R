@@ -1,18 +1,24 @@
 # MAKE SURE YOU HAVE BOTH OF THESE PACKAGES INSTALLED!
-# (Ryacas and dplyr. They are in Imports in DESCRIPTION, so installing
-# statmethods installs them too. Ryacas is called as Ryacas:: so this file
+# (Ryacas and dplyr. They are only in Suggests in DESCRIPTION, so the rest of
+# statmethods still installs and loads on a PC without them; you need them
+# just for pipsa_integrate(). Ryacas is called as Ryacas:: so this file
 # also works when you just source() it or copy-paste it.)
 
 # Teach Ryacas how to handle the e^(-x^2) integral.
 # This has to run in the R session that integrates, not when the package is
 # installed, and only once: yacas errors if you define the Erf rules twice.
 .pipsa_yacas_setup <- function() {
+  if (!requireNamespace("Ryacas", quietly = TRUE)) {
+    stop("pipsa_integrate() needs Ryacas: install.packages(\"Ryacas\")")
+  }
   Ryacas::yac_silent("Integrate(x) x;") # loads yacas' integration rules
   # Already taught in this session? Then don't do it again
   if (!grepl("Integrate", Ryacas::yac_str("Integrate(x) Exp(-x^2)"))) {
     return(invisible(NULL))
   }
-  Ryacas::yac_silent("10 # AntiDeriv(_x, Exp(-(_x)^2)) <-- (Sqrt(Pi) / 2) * Erf(x);")
+  Ryacas::yac_silent(
+    "10 # AntiDeriv(_x, Exp(-(_x)^2)) <-- (Sqrt(Pi) / 2) * Erf(x);"
+  )
   Ryacas::yac_silent("10 # Erf(0) <-- 0;")
   Ryacas::yac_silent("10 # Erf(Infinity) <-- 1;")
   Ryacas::yac_silent("10 # Erf(-Infinity) <-- -1;")
@@ -41,6 +47,7 @@
 #' Erf(-1) # -0.8427008, it's an odd function
 #' Erf(Inf) # 1
 #' sqrt(pi) / 2 * Erf(1) # integral of exp(-x^2) from 0 to 1, 0.7468241
+#' @export
 Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1 # nolint: object_name_linter.
 
 #' Analytical integration of a function
@@ -73,7 +80,7 @@ Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1 # nolint: object_name_linter.
 #' int_f(2) # (2^2 * 3) / 2 = 6
 #' int_f(1) # sqrt(pi) / 2 * Erf(1) = 0.7468241
 #' }
-#' @importFrom dplyr case_when
+#' @export
 pipsa_integrate <- function(f, var) {
   .pipsa_yacas_setup()
 
@@ -132,9 +139,8 @@ pipsa_integrate <- function(f, var) {
       }
 
       # Handles ranges so that the output is more clear
-      if (grepl("& x", ranges)) {
-        ranges <- gsub("& x ", "", ranges)
-      }
+      # ("-1 <= x & x <= 1" -> "-1 <= x <= 1", for any variable name)
+      ranges <- gsub(paste0("& ", var_name, " "), "", ranges, fixed = TRUE)
 
       # Print information
       print(paste(
@@ -173,5 +179,11 @@ pipsa_integrate <- function(f, var) {
   # which returns a new case_when(...) function.
   # Then, it assign that returned call as the body of new_f.
   body(new_f) <- f_copy()
+
+  # The integral of exp(-x^2) calls Erf(), so give new_f its own Erf: then it
+  # works even when statmethods isn't attached, and bundle() copies Erf too
+  out_env <- new.env(parent = environment(f))
+  out_env$Erf <- Erf
+  environment(new_f) <- out_env
   new_f
 }
