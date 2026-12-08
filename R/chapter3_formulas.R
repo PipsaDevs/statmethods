@@ -115,17 +115,19 @@ pipsa_time_series <- function(data_array, initial_year, freq) {
 #'
 #' @param data Numeric vector of observations.
 #' @param n Integer lag/frequency.
-#' @return Numeric correlation value.
+#' @return Numeric correlation value, with its sign (a negative value means
+#'   the series moves in the opposite direction n periods later).
 #' @examples
 #' pipsa_auto_correl(c(1, 3, 2, 5, 4, 7, 6, 9), n = 2)
+#' pipsa_auto_correl(c(1, 5, 1, 5, 1, 5, 1, 5), n = 1) # -1
 #' @export
 pipsa_auto_correl <- function(data, n) {
   # Remove the last n data points
   xx1 <- head(data, -n)
   # Remove the first n data points
   xx2 <- tail(data, -n)
-  # correlation
-  sqrt(summary(lm(xx1 ~ xx2))$r.squared)
+  # correlation, keeping its sign (sqrt(R^2) would always be positive)
+  cor(xx1, xx2)
 }
 
 #' Find Dominant Frequency by Maximum auto_correlation
@@ -143,8 +145,9 @@ pipsa_calculate_correl <- function(data) {
   bigfreq <- 1
   top <- 12
 
-  if (length(data) < 12) {
-    top <- length(data) - 1
+  # each lag needs at least 3 pairs of observations (2 always correlate)
+  if (length(data) - 3 < top) {
+    top <- length(data) - 3
   }
 
   for (i in 1:top) {

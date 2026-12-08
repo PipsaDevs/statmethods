@@ -5,15 +5,15 @@
 #' Calculates the quantile of a numeric vector
 #'
 #' @param x The vector with raw numeric values
-#' @param y The desired quantile, either in percentage or in decimal format
+#' @param y The desired quantile(s), either in percentage or in decimal
+#'   format; a vector gives several quantiles at once
 #' @return The quantile y of x
 #' @examples
 #' pipsa_quantile(c(1, 1, 2, 5, -54, 9, 67), 0.25)
+#' pipsa_quantile(c(1, 1, 2, 5, -54, 9, 67), c(25, 50, 75))
 #' @export
 pipsa_quantile <- function(x, y) {
-  if (y > 1) {
-    y <- y / 100
-  }
+  y <- ifelse(y > 1, y / 100, y)
 
   quantile(x, y, type = 2)
 }
@@ -306,7 +306,7 @@ pipsa_cnt_moment <- function(x, r) pipsa_moment(x, r, mean(x))
 #' @examples
 #' pipsa_p_skewness(c(1, 2, 2, 3, 4))
 #' @export
-pipsa_p_skewness <- function(x, interpretation) {
+pipsa_p_skewness <- function(x, interpretation = FALSE) {
   skewness <- (mean(x) - pipsa_stat_mode(x)) / pipsa_std_deviation(x)
 
   if (interpretation == TRUE) {
@@ -318,6 +318,7 @@ pipsa_p_skewness <- function(x, interpretation) {
       pipsa_print(skewness, "< 0, LEFT / NEGATIVE SKEW", 5, TRUE)
     }
   }
+  skewness
 }
 
 #' Fisher's skewness coefficient
