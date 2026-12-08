@@ -190,7 +190,9 @@ pipsa_discrete_dist_fn_gen <- function(dat) {
 #' @param include_b Logical; \code{TRUE} for a closed right bound \code{b]},
 #' \code{FALSE} for an open right bound \code{b)} (default is \code{TRUE})
 #' @param eps Small positive step used to approximate left-hand limits
-#' \code{F(x-)} (default is \code{1e-9})
+#' \code{F(x-)} (default is \code{1e-6}; R's \code{pbinom()} and \code{ppois()}
+#' treat any \code{q} within 1e-7 of an integer as that integer, so a smaller
+#' step would land on the jump instead of before it)
 #' @return The numeric probability of the specified interval
 #' @examples
 #' # Piecewise discrete CDF: jumps of 1/9 at 0, 3/9 at 2, and 5/9 at 3
@@ -207,7 +209,7 @@ pipsa_discrete_dist_fn_gen <- function(dat) {
 #' @export
 pipsa_discrete_interval_prob <- function(F, a = -Inf, b = Inf,
                                          include_a = TRUE, include_b = TRUE,
-                                         eps = 1e-9) {
+                                         eps = 1e-6) {
   is_tbl <- is.data.frame(F) && all(c("x", "p") %in% names(F))
   if (!is_tbl && !is.function(F)) {
     stop("'F' must be a CDF function or a data frame with columns 'x' and 'p'")
@@ -867,7 +869,8 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
 #' - "poisson":   lambda, max_k
 #' Safe for huge n / tiny p (skips table when support > max_table_size).
 #' Tail cutoff is 1e-14 so $metrics has no truncation bias.
-#' Dependencies: none (optional: pipsa_discrete_popstats if you want $metrics).
+#' Dependencies: .pipsa_disc_moments(), pipsa_discrete_interval_prob()
+#' (optional: pipsa_discrete_popstats if you want $metrics).
 #'
 #' @param type Distribution: `"uniform"`, `"bernoulli"`, `"binomial"`,
 #'   `"geometric"` or `"poisson"`.
@@ -948,7 +951,9 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
     pmf <- data.frame(x = 0:1, p = c(1 - p, p))
   } else if (type == "binomial") {
     d_fn <- function(x) dbinom(x, n, p)
-    p_fn <- function(q) pbinom(q, n, p)
+    # floor() first: pbinom() rounds q up to an integer within 1e-7, which
+    # would turn the left limit F(1 - eps) into F(1)
+    p_fn <- function(q) pbinom(floor(q + 1e-12), n, p)
     pmf <- if (n + 1 <= max_table_size) data.frame(x = 0:n, p = dbinom(0:n, n, p)) else NULL
   } else if (type == "geometric") {
     if (is.null(max_k)) max_k <- if (p == 1) 1 else floor(log(1e-14) / log1p(-p)) + 1
@@ -958,12 +963,12 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
   } else {
     if (is.null(max_k)) max_k <- qpois(1e-14, lambda, lower.tail = FALSE) + 1
     d_fn <- function(x) dpois(x, lambda)
-    p_fn <- function(q) ppois(q, lambda)
+    p_fn <- function(q) ppois(floor(q + 1e-12), lambda) # floor(): see binomial
     pmf <- if (max_k + 1 <= max_table_size) data.frame(x = 0:max_k, p = dpois(0:max_k, lambda)) else NULL
   }
   th <- .pipsa_disc_moments(type, a, b, n, p, lambda)
 
-  prob_int <- function(a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE, eps = 1e-9) {
+  prob_int <- function(a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE, eps = 1e-6) {
     pipsa_discrete_interval_prob(p_fn, a, b, include_a, include_b, eps)
   }
 
