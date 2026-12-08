@@ -68,7 +68,7 @@ pipsa_integrate <- function(f, var) {
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
   var_name <- as.character(substitute(var))
   # create the symbolic x that will be used to integrate
-  x_symbolic <- ysym(var_name)
+  x_symbolic <- Ryacas::ysym(var_name)
 
   # create fake case_when() to access the formula's ranges and expressions.
   # for this, we will create a new environment for our new case_when
@@ -94,7 +94,7 @@ pipsa_integrate <- function(f, var) {
       for (sym in unique(c(all.vars(expr)))) {
         # creates aforementioned symbolic variable and inserts it
         # in the... aforementioned environment
-        sym_env[[sym]] <- ysym(sym)
+        sym_env[[sym]] <- Ryacas::ysym(sym)
       }
 
       # Evaluate the expression in the symbolic environment
@@ -106,11 +106,11 @@ pipsa_integrate <- function(f, var) {
       # So that the integration function works properly.
       # Otherwise it would throw an error
       if (is.numeric(expr_sym)) {
-        expr_sym <- ysym(expr_sym)
+        expr_sym <- Ryacas::ysym(expr_sym)
       }
 
       # Integrate the expression with respect to the symbolic variable
-      integral <- simplify(integrate(expr_sym, x_symbolic))
+      integral <- Ryacas::simplify(Ryacas::integrate(expr_sym, x_symbolic))
 
       # Handles ranges so that the output is more clear
       # When ranges == true, it means that it's for the rest of the function
@@ -127,11 +127,11 @@ pipsa_integrate <- function(f, var) {
       print(paste(
         "Integral of |", deparse(expr),
         "| over (", ranges,
-        ") is:", as_r(integral)
+        ") is:", Ryacas::as_r(integral)
       ))
 
       # Transform the integral into an R expression and return it as a formula
-      r_expr <- as_r(integral)
+      r_expr <- Ryacas::as_r(integral)
       if (is.expression(r_expr)) {
         r_expr <- r_expr[[1]]
       }
