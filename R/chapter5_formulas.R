@@ -36,7 +36,8 @@
 #' Integer bounds of an interval
 #'
 #' Smallest and largest integers inside the interval from `a` to `b`, open or
-#' closed at each end. An infinite end becomes 0 (lower) or `top` (upper).
+#' closed at each end. A lower end of `-Inf` becomes 0 and an upper end of
+#' `Inf` becomes `top`.
 #'
 #' @param a Lower end of the interval (may be `-Inf`).
 #' @param b Upper end of the interval (may be `Inf`).
@@ -47,8 +48,8 @@
 #' @noRd
 .pipsa_int_bounds <- function(a, b, include_a, include_b, top = Inf) {
   c(
-    lo = if (is.infinite(a)) 0 else if (include_a) ceiling(a) else floor(a) + 1,
-    hi = if (is.infinite(b)) top else if (include_b) floor(b) else ceiling(b) - 1
+    lo = if (a == -Inf) 0 else if (include_a) ceiling(a) else floor(a) + 1,
+    hi = if (b == Inf) top else if (include_b) floor(b) else ceiling(b) - 1
   )
 }
 
@@ -1462,8 +1463,9 @@ pipsa_clt_prob <- function(mu, sigma, n, mode = c("sum", "mean"), a = -Inf, b = 
 #'
 #' @param n Number of trials of the Binomial B(n, p).
 #' @param p Probability of success in each trial, in \[0, 1\].
-#' @param a Lower bound a of the interval (default 0).
-#' @param b Upper bound b of the interval (default `n`).
+#' @param a Lower bound a of the interval (default `-Inf`, no lower bound:
+#'   the Normal is not cut at -0.5).
+#' @param b Upper bound b of the interval (default `Inf`, no upper bound).
 #' @param include_a Logical; include the lower bound a in the interval (default
 #'   `TRUE`).
 #' @param include_b Logical; include the upper bound b in the interval (default
@@ -1474,7 +1476,7 @@ pipsa_clt_prob <- function(mu, sigma, n, mode = c("sum", "mean"), a = -Inf, b = 
 #' pipsa_approx_binomial(200, 0.01, a = 5, b = Inf, include_a = FALSE)
 #' pipsa_approx_binomial(200, 0.10, a = 5, b = Inf, include_a = FALSE)
 #' @export
-pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_b = TRUE) {
+pipsa_approx_binomial <- function(n, p, a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE) {
   # ---- [1. GUARDS] ----
   if (n < 1 || n != round(n)) stop("n must be a positive integer")
   if (p < 0 || p > 1) stop("p must be in [0, 1]")
@@ -1528,7 +1530,8 @@ pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_
 #' Valid when lambda > 10. Uses continuity correction +- 0.5 on integer bounds.
 #'
 #' @param lambda Mean of the Poisson distribution, > 0.
-#' @param a Lower bound a of the interval (default 0).
+#' @param a Lower bound a of the interval (default `-Inf`, no lower bound:
+#'   the Normal is not cut at -0.5).
 #' @param b Upper bound b of the interval (default `Inf`).
 #' @param include_a Logical; include the lower bound a in the interval (default
 #'   `TRUE`).
@@ -1539,7 +1542,7 @@ pipsa_approx_binomial <- function(n, p, a = 0, b = n, include_a = TRUE, include_
 #' @examples
 #' pipsa_approx_poisson(400, a = 450, b = Inf, include_a = TRUE)
 #' @export
-pipsa_approx_poisson <- function(lambda, a = 0, b = Inf, include_a = TRUE, include_b = TRUE) {
+pipsa_approx_poisson <- function(lambda, a = -Inf, b = Inf, include_a = TRUE, include_b = TRUE) {
   # ---- [1. GUARDS] ----
   if (lambda <= 0) stop("lambda must be > 0")
 
