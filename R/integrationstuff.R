@@ -10,7 +10,28 @@ yac_silent("10 # Erf(Infinity) <-- 1;")
 yac_silent("10 # Erf(-Infinity) <-- -1;")
 yac_silent("10 # Erf(-(_x)) <-- -Erf(x);")
 
-Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
+#' Error function
+#'
+#' Computes the Gauss error function,
+#' \eqn{erf(x) = \frac{2}{\sqrt{\pi}} \int_0^x e^{-t^2} dt}{
+#' erf(x) = 2/sqrt(pi) * integral from 0 to x of exp(-t^2) dt},
+#' using the normal distribution:
+#' \eqn{erf(x) = 2 \Phi(x \sqrt{2}) - 1}{erf(x) = 2 * pnorm(x * sqrt(2)) - 1}.
+#'
+#' `pipsa_integrate()` needs it: the integral of `exp(-x^2)` that Ryacas
+#' gives back is `(Erf(x) * sqrt(pi)) / 2`, so the integrated function calls
+#' `Erf()` when you evaluate it. It's named `Erf` with a capital E because
+#' that's the name Ryacas uses, so don't rename it.
+#'
+#' @param x A number or numeric vector
+#' @return The error function of `x`, a value between -1 and 1
+#' @examples
+#' Erf(0) # 0
+#' Erf(1) # 0.8427008
+#' Erf(-1) # -0.8427008, it's an odd function
+#' Erf(Inf) # 1
+#' sqrt(pi) / 2 * Erf(1) # integral of exp(-x^2) from 0 to 1, 0.7468241
+Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1 # nolint: object_name_linter.
 
 #' Analytical integration of a function
 #'
@@ -19,6 +40,29 @@ Erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1
 #' @param f The piece-wise function to integrate (using case_when)
 #' @param var The variable to integrate, without strings
 #' @return The integrated function, which can be evaluated at any point
+#' @examples
+#' \dontrun{
+#' # HOW TO USE THE FUNCTION:
+#'
+#' # FIRST DEFINE THE FUNCTION YOU WANT TO INTEGRATE USING CASE_WHEN()
+#' f <- function(x) {
+#'   case_when(
+#'     -1 <= x & x <= 1 ~ exp(-x^2),
+#'     1 < x & x <= 2 ~ a * x,
+#'     TRUE ~ 0
+#'   )
+#' }
+#'
+#' # NEXT INTEGRATE IT USING pipsa_integrate()
+#' int_f <- pipsa_integrate(f, x)
+#'
+#' # Define any variable in the code
+#' a <- 3
+#'
+#' # Use it like a normal function!
+#' int_f(2) # (2^2 * 3) / 2 = 6
+#' int_f(1) # sqrt(pi) / 2 * Erf(1) = 0.7468241
+#' }
 pipsa_integrate <- function(f, var) {
   # this way the input can be just simply x instead of "x",
   # making life easier for the user hell yea :sunglasses: :thumbs_up: XDXDXD
@@ -118,24 +162,3 @@ pipsa_integrate <- function(f, var) {
   body(new_f) <- f_copy()
   new_f
 }
-
-# HOW TO USE THE FUNCTION:
-
-# FIRST DEFINE THE FUNCTION YOU WANT TO INTEGRATE USING CASE_WHEN()
-f <- function(x) {
-  case_when(
-    -1 <= x & x <= 1 ~ exp(-x^2),
-    1 < x & x <= 2 ~ a * x,
-    TRUE ~ 0
-  )
-}
-
-# NEXT INTEGRATE IT USING pipsa_integrate()
-F <- pipsa_integrate(f, x)
-
-# Define any variable in the code
-a <- 3
-
-# Use it like a normal function!
-print(F(2)) # (2^2 * 3) / 2
-print(F(1)) # square root of pi divided by two * Erf(1)
