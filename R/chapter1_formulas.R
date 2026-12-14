@@ -514,27 +514,18 @@ pipsa_quantile_continuous <- function(c, N, L, N_prev, ni, ai) {
 
 #' Generate vector from data and frequencies
 #'
-#' Generates a vector with given data and frequencies
+#' Generates a vector with given data and frequencies (same as `rep(x, n)`)
 #' @param x Vector of values
-#' @param n Vector of frequencies
+#' @param n Vector of frequencies (non-negative integers; a value with
+#'   frequency 0 does not appear)
 #' @return A vector with each value of x
-#' repeating by its respective y frequencies
+#' repeating by its respective n frequencies
 #' @examples
 #' pipsa_generate_vector_with_frequencies(c(1, 2, 3), c(4, 5, 6))
+#' pipsa_generate_vector_with_frequencies(c(1, 2, 3), c(1, 0, 2)) # 1 3 3
 #' @export
 pipsa_generate_vector_with_frequencies <- function(x, n) {
-  res <- c()
-
-  index <- 1
-
-  for (i in seq_along(n)) {
-    for (j in 1:n[i]) {
-      res <- c(res, x[i])
-      index <- index + 1
-    }
-  }
-
-  res
+  rep(x, n)
 }
 
 #' Vector info
