@@ -545,6 +545,10 @@ pipsa_generate_vector_with_frequencies <- function(x, n) {
 #' skewness, kurtosis, and outliers
 #' @examples
 #' pipsa_vector_info(c(1, 2, 3, 4, 5))
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_stat_mode()], [pipsa_iqr()],
+#' [pipsa_variance()], [pipsa_std_deviation()], [pipsa_cv()],
+#' [pipsa_f_skewness()], [pipsa_kurtosis()] and [pipsa_detect_outliers()].
 #' @export
 pipsa_vector_info <- function(x, print = TRUE) {
   outliers <- pipsa_detect_outliers(x)
@@ -645,6 +649,10 @@ pipsa_freq_distribution_from_histogram <- function(breaks, heights,
 #' @examples
 #' pipsa_freq_table(c(2, 1, 3, 2, 2, 1))
 #' pipsa_freq_table(c(0, 1, 2), ni = c(4, 5, 1))
+#' @section All-in-one:
+#' Its columns are the results of [pipsa_absolute_freq()],
+#' [pipsa_relative_freq()], [pipsa_cum_absolute_freq()] and
+#' [pipsa_cum_relative_freq()].
 #' @export
 pipsa_freq_table <- function(x, ni = NULL) {
   # Step 1: Values x_i and absolute frequencies n_i (sorted by x_i)
@@ -1006,6 +1014,9 @@ pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
 #'   criterion_fisher); the last four are texts.
 #' @examples
 #' pipsa_symmetry_criteria(c(1, 2, 3, 4), ni = c(5, 9, 4, 2))
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_mean()], [pipsa_median()],
+#' [pipsa_stat_mode()], [pipsa_quantile()] (Q1 and Q3) and [pipsa_f_skewness()].
 #' @export
 pipsa_symmetry_criteria <- function(x, ni = NULL) {
   # Step 1: Mean, median, mode(s), quartiles and Fisher skewness

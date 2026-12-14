@@ -870,6 +870,12 @@ pipsa_continuous_find_k_pdf <- function(f, lower, upper_search = 100,
 #' d$theoretical
 #' @seealso The `pipsa_pmf_*` functions, which build the probability table of
 #' a single model.
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_pmf_uniform()],
+#' [pipsa_pmf_bernoulli()], [pipsa_pmf_binomial()], [pipsa_pmf_geometric()] or
+#' [pipsa_pmf_poisson()] (`$pmf`), [pipsa_discrete_dist_fn_gen()] (`$cdf`),
+#' [pipsa_discrete_interval_prob()] (`$prob_interval`) and
+#' [pipsa_discrete_popstats()] (`$metrics`).
 #' @export
 pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
   # ===================== [1. GUARDS & INPUTS - DO NOT EDIT] =====================
@@ -1216,6 +1222,9 @@ pipsa_cont_quantile <- function(cdf, p, lower, upper) {
 #' pipsa_cont_popstats(f, lower = 0, upper = 2)
 #' f_piecewise <- function(x) ifelse(x < 1, 6 / 7 * x, 6 / 7) # changes at x = 1
 #' pipsa_cont_popstats(f_piecewise, lower = 0, upper = 5 / 3, breaks = 1)
+#' @section All-in-one:
+#' Gives the median and quartiles that [pipsa_cont_quantile()] finds, together
+#' with the moments, mode, skewness and kurtosis.
 #' @export
 pipsa_cont_popstats <- function(pdf, lower, upper, breaks = NULL) {
   # ---- [1. GUARDS] ----

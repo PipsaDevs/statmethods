@@ -620,6 +620,8 @@ pipsa_plane_fit <- function(x, y, z) {
 #' y <- c(2.1, 3.9, 8.2, 15.8, 32.5, 63.0)
 #' res <- pipsa_compare_models(x, y, x_predict = 7, plot = FALSE)
 #' res$best_model$equation
+#' @section All-in-one:
+#' Runs [pipsa_model_func()] with all seven fittings and ranks them.
 #' @export
 pipsa_compare_models <- function(x, y, x_predict = NULL, plot = TRUE) {
   keys <- c("l", "lo", "e", "p", "i", "q", "t")
@@ -876,6 +878,9 @@ pipsa_identify_regression_lines <- function(line1, line2) {
 #' @examples
 #' tab <- matrix(c(20, 10, 15, 30, 25, 10), nrow = 2, byrow = TRUE)
 #' pipsa_marginal_distributions(tab)
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_marginal_x()] and
+#' [pipsa_marginal_y()], from a table instead of two vectors.
 #' @export
 pipsa_marginal_distributions <- function(tab) {
   # Step 1: Plain matrix and total N
@@ -906,6 +911,9 @@ pipsa_marginal_distributions <- function(tab) {
 #' @examples
 #' tab <- matrix(c(20, 10, 15, 30, 25, 10), nrow = 2, byrow = TRUE)
 #' pipsa_cond_distributions(tab)
+#' @section All-in-one:
+#' Gives at once every conditional distribution that [pipsa_cond_dist_gen()]
+#' computes one by one.
 #' @export
 pipsa_cond_distributions <- function(tab) {
   # Step 1: Plain matrix, row totals n_i. and column totals n_.j

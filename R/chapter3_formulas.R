@@ -41,6 +41,9 @@ pipsa_moving_average <- function(arr, order) {
 #' @examples
 #' data_vals <- c(10, 15, 8, 20, 12, 18, 9, 25)
 #' pipsa_time_series(data_vals, 2020, 4)
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_create_timeseries()] and
+#' [pipsa_moving_average()], plus the seasonal indices and the trend line.
 #' @export
 pipsa_time_series <- function(data_array, initial_year, freq) {
   # time series data
