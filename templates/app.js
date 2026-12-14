@@ -24,6 +24,24 @@ function toggleTheme() {
   updateThemeUI(next);
 }
 
+// Tag chosen with the "Show only" buttons ("" = show every function)
+var activeTag = "";
+
+function hasActiveTag(el) {
+  if (!activeTag) return true;
+  return (el.getAttribute("data-tags") || "").split(" ").indexOf(activeTag) !== -1;
+}
+
+function setActiveTag(tag) {
+  activeTag = (activeTag === tag) ? "" : tag;
+  document.querySelectorAll(".tag-filter").forEach(function(btn) {
+    var on = btn.getAttribute("data-tag") === activeTag;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  filterList();
+}
+
 function filterList() {
   var input = document.getElementById("filterInput");
   var clearBtn = document.getElementById("clearSearch");
@@ -39,7 +57,7 @@ function filterList() {
     sec.querySelectorAll(".fn-card").forEach(function(card) {
       var fnName = (card.getAttribute("data-fn") || "").toLowerCase();
       var cardText = card.textContent.toLowerCase();
-      var match = !q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1 || cardText.indexOf(q) !== -1;
+      var match = hasActiveTag(card) && (!q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1 || cardText.indexOf(q) !== -1);
 
       card.style.display = match ? "" : "none";
       if (match) { secMatches++; totalVisible++; }
@@ -53,15 +71,16 @@ function filterList() {
 
     group.querySelectorAll(".nav-sublist li").forEach(function(li) {
       var fnName = (li.getAttribute("data-fn") || li.textContent).toLowerCase();
-      var match = !q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1;
+      var tags = (li.getAttribute("data-tags") || "").toLowerCase();
+      var match = hasActiveTag(li) && (!q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1 || tags.indexOf(q) !== -1);
       li.style.display = match ? "" : "none";
       if (match) groupMatches++;
     });
-    group.style.display = (groupMatches > 0 || (q && fileName.indexOf(q) !== -1)) ? "" : "none";
+    group.style.display = (groupMatches > 0 || (q && !activeTag && fileName.indexOf(q) !== -1)) ? "" : "none";
   });
 
   var noRes = document.getElementById("noResults");
-  if (noRes) noRes.style.display = (totalVisible === 0 && q !== "") ? "block" : "none";
+  if (noRes) noRes.style.display = (totalVisible === 0 && (q !== "" || activeTag)) ? "block" : "none";
 }
 
 function clearSearch() {
@@ -79,6 +98,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
   var btn = document.getElementById("themeToggle");
   if (btn) btn.addEventListener("click", toggleTheme);
+
+  document.querySelectorAll(".tag-filter").forEach(function(tagBtn) {
+    tagBtn.addEventListener("click", function() { setActiveTag(tagBtn.getAttribute("data-tag")); });
+  });
 
   document.addEventListener("keydown", function(e) {
     if ((e.key === "/" || (e.ctrlKey && e.key.toLowerCase() === "k")) && document.activeElement !== document.getElementById("filterInput")) {

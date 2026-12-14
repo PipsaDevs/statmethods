@@ -89,6 +89,27 @@ dir.create(temp_html_dir, showWarnings = FALSE)
 fn_data <- list()
 r_files <- list.files("R", pattern = "\\.R$", full.names = TRUE)
 
+# Targets of every \link inside a parsed Rd element
+rd_links <- function(x) {
+  if (identical(attr(x, "Rd_tag"), "\\link")) {
+    opt <- attr(x, "Rd_option")
+    return(if (is.null(opt)) paste(unlist(x), collapse = "") else sub("^=", "", as.character(opt)))
+  }
+  if (is.list(x)) unlist(lapply(x, rd_links)) else NULL
+}
+
+# Functions grouped by an all-in-one function: the links of the roxygen
+# section "All-in-one" of its documentation (character(0) if it has none)
+all_in_one_groups <- function(rd_path) {
+  rd <- tools::parse_Rd(rd_path)
+  for (el in rd) {
+    is_aio <- identical(attr(el, "Rd_tag"), "\\section") &&
+      identical(trimws(paste(unlist(el[[1]]), collapse = "")), "All-in-one")
+    if (is_aio) return(unique(rd_links(el[[2]])))
+  }
+  character(0)
+}
+
 for (f in rd_files) {
   fn_name <- sub("\\.Rd$", "", basename(f))
 
@@ -128,13 +149,155 @@ for (f in rd_files) {
   clean_content <- gsub("(?s)<hr\\s*/?>", "", clean_content, perl = TRUE)
   clean_content <- gsub("(?s)<div style=\"text-align: center;\">.*?</div>", "", clean_content, perl = TRUE)
 
+  # The "All-in-one" section moves out of the body into its own panel
+  groups <- all_in_one_groups(f)
+  group_note <- ""
+  if (length(groups) > 0) {
+    aio_regex <- "(?s)<h3>All-in-one</h3>\\s*<p>(.*?)</p>"
+    aio_match <- regmatches(clean_content, regexec(aio_regex, clean_content, perl = TRUE))[[1]]
+    if (length(aio_match) == 2) {
+      group_note <- aio_match[2]
+      clean_content <- sub(aio_regex, "", clean_content, perl = TRUE)
+    }
+  }
+
   fn_data[[fn_name]] <- list(
     name = fn_name,
     file = src_file,
-    content = clean_content
+    content = clean_content,
+    groups = groups,
+    group_note = group_note
   )
 }
 unlink(temp_html_dir, recursive = TRUE)
+
+# Mark the deprecated functions: those whose body calls .Deprecated(). The
+# replacement is the `new` argument of that call (NA if it doesn't give one).
+find_call <- function(expr, fn_name) {
+  if (!is.call(expr)) {
+    return(NULL)
+  }
+  if (identical(expr[[1]], as.name(fn_name))) {
+    return(expr)
+  }
+  # Index, don't loop over the elements: x[, 1] has an empty argument
+  for (i in seq_along(expr)[-1]) {
+    found <- find_call(expr[[i]], fn_name)
+    if (!is.null(found)) {
+      return(found)
+    }
+  }
+  NULL
+}
+
+find_deprecated <- function(r_files) {
+  replacements <- c()
+  for (rf in r_files) {
+    for (ex in as.list(parse(rf, keep.source = FALSE))) {
+      is_fn_def <- is.call(ex) && length(ex) == 3 &&
+        as.character(ex[[1]]) %in% c("<-", "=") && is.name(ex[[2]]) &&
+        is.call(ex[[3]]) && identical(ex[[3]][[1]], as.name("function"))
+      if (!is_fn_def) next
+      dep_call <- find_call(ex[[3]][[3]], ".Deprecated")
+      if (is.null(dep_call)) next
+      new_fn <- match.call(.Deprecated, dep_call)$new
+      replacements[as.character(ex[[2]])] <- if (is.character(new_fn)) new_fn else NA
+    }
+  }
+  replacements
+}
+
+deprecated_fns <- find_deprecated(r_files)
+for (fn_name in intersect(names(deprecated_fns), names(fn_data))) {
+  fn_data[[fn_name]]$deprecated <- TRUE
+  fn_data[[fn_name]]$replacement <- deprecated_fns[[fn_name]]
+}
+cat(paste0("      Marked ", length(deprecated_fns), " deprecated functions\n"))
+
+# The other way round: which all-in-one functions also compute each function
+for (aio_name in names(fn_data)) {
+  for (grouped in fn_data[[aio_name]]$groups) {
+    if (is.null(fn_data[[grouped]])) {
+      warning(aio_name, " groups ", grouped, ", which has no documentation")
+      next
+    }
+    fn_data[[grouped]]$included_in <- c(fn_data[[grouped]]$included_in, aio_name)
+  }
+}
+n_aio <- sum(sapply(fn_data, function(item) length(item$groups) > 0))
+cat(paste0("      Marked ", n_aio, " all-in-one functions\n"))
+
+# Tags of a function, shown as badges on its card and in the sidebar.
+# Order = order of the badges. `class` is the CSS suffix of each tag.
+tag_info <- list(
+  "all-in-one" = list(label = "All-in-one", class = "allinone"),
+  "deprecated" = list(label = "Deprecated", class = "deprecated")
+)
+fn_tags <- function(item) {
+  c(
+    if (length(item$groups) > 0) "all-in-one",
+    if (isTRUE(item$deprecated)) "deprecated"
+  )
+}
+
+# Link to the card of a function, shown as a chip
+fn_chip <- function(name) {
+  paste0('<a class="fn-chip" href="#fn-', name, '"><code>', name, "()</code></a>")
+}
+
+# Turn the plain <code>pipsa_x()</code> of Rd2HTML into links to their cards
+link_functions <- function(html) {
+  gsub("<code>(pipsa_[A-Za-z0-9_.]+)\\(\\)</code>", '<a href="#fn-\\1"><code>\\1()</code></a>', html)
+}
+
+# Red banner of a deprecated function, linking to its replacement
+deprecation_notice <- function(item) {
+  if (!isTRUE(item$deprecated)) {
+    return("")
+  }
+  use <- if (is.na(item$replacement)) {
+    ""
+  } else {
+    paste0(
+      ' Use <a href="#fn-', item$replacement, '"><code>', item$replacement,
+      "()</code></a> instead."
+    )
+  }
+  paste0(
+    '        <div class="deprecation-notice"><strong>Deprecated.</strong>', use,
+    " It still works, but warns and may be removed in a future version.</div>\n"
+  )
+}
+
+# Green panel of an all-in-one function: the functions it groups, as chips,
+# and the sentence of its "All-in-one" section saying where each one is
+all_in_one_panel <- function(item) {
+  n <- length(item$groups)
+  if (n == 0) {
+    return("")
+  }
+  paste0(
+    '        <div class="allinone-panel">\n',
+    '          <div class="allinone-title"><strong>All-in-one</strong> · groups ', n,
+    if (n == 1) " function" else " functions", "</div>\n",
+    '          <div class="fn-chips">', paste(sapply(item$groups, fn_chip), collapse = ""), "</div>\n",
+    if (nzchar(item$group_note)) {
+      paste0('          <p class="allinone-note">', link_functions(item$group_note), "</p>\n")
+    },
+    "        </div>\n"
+  )
+}
+
+# Note on a function that an all-in-one function also computes
+included_in_note <- function(item) {
+  if (length(item$included_in) == 0) {
+    return("")
+  }
+  paste0(
+    '        <div class="included-in-note">Also computed by ',
+    paste(sapply(item$included_in, fn_chip), collapse = ""), "</div>\n"
+  )
+}
 
 # Sort files logically: chapter1, chapter2, chapter3, chapter4, then others
 all_files <- unique(sapply(fn_data, function(x) x$file))
@@ -157,6 +320,14 @@ for (sf in sorted_files) {
   fns_in_file <- fn_data[sapply(fn_data, function(x) x$file == sf)]
   fns_in_file <- fns_in_file[order(names(fns_in_file))]
   fn_count <- length(fns_in_file)
+  tags_in_file <- unlist(lapply(fns_in_file, fn_tags))
+  tag_counts <- sapply(names(tag_info), function(tag) sum(tags_in_file == tag))
+  tag_text <- paste0(
+    sapply(names(tag_counts)[tag_counts > 0], function(tag) {
+      paste0(" · ", tag_counts[[tag]], " ", tag)
+    }),
+    collapse = ""
+  )
 
   # Quick jump pill
   pills_html <- c(pills_html, paste0(
@@ -167,7 +338,21 @@ for (sf in sorted_files) {
 
   # Sidebar navigation list items
   sublist_items <- sapply(fns_in_file, function(item) {
-    paste0('          <li data-fn="', item$name, '"><a href="#fn-', item$name, '" class="nav-item">', item$name, '</a></li>')
+    tags <- fn_tags(item)
+    if (length(tags) == 0) {
+      return(paste0('          <li data-fn="', item$name, '"><a href="#fn-', item$name, '" class="nav-item">', item$name, '</a></li>'))
+    }
+    classes <- paste0(" nav-item-", sapply(tags, function(tag) tag_info[[tag]]$class), collapse = "")
+    tag_spans <- sapply(tags, function(tag) {
+      paste0('<span class="nav-tag nav-tag-', tag_info[[tag]]$class, '">', tag, "</span>")
+    })
+    paste0(
+      '          <li data-fn="', item$name, '" data-tags="', paste(tags, collapse = " "), '">',
+      '<a href="#fn-', item$name, '" class="nav-item nav-item-tagged', classes, '"',
+      ' title="', item$name, " (", paste(tags, collapse = ", "), ')">',
+      '<span class="nav-item-name">', item$name, "</span>",
+      paste(tag_spans, collapse = ""), "</a></li>"
+    )
   })
 
   nav_sec <- paste0(
@@ -188,11 +373,21 @@ for (sf in sorted_files) {
 
   # Main content cards
   cards_in_sec <- sapply(fns_in_file, function(item) {
+    tags <- fn_tags(item)
+    classes <- paste0(" fn-card-", sapply(tags, function(tag) tag_info[[tag]]$class), collapse = "")
+    badges <- sapply(tags, function(tag) {
+      paste0(
+        '            <span class="badge badge-', tag_info[[tag]]$class, '">',
+        tag_info[[tag]]$label, "</span>\n"
+      )
+    })
     paste0(
-      '      <article class="fn-card" id="fn-', item$name, '" data-fn="', item$name, '" data-file="', sf, '">\n',
+      '      <article class="fn-card', if (length(tags) > 0) classes, '" id="fn-', item$name,
+      '" data-fn="', item$name, '" data-file="', sf, '" data-tags="', paste(tags, collapse = " "), '">\n',
       '        <div class="fn-header">\n',
       '          <div class="fn-header-left">\n',
       '            <span class="badge badge-fn">Function</span>\n',
+      paste(badges, collapse = ""),
       '            <span class="badge badge-file" title="Defined in ', sf, '">📁 ', sf, '</span>\n',
       '            <h2 class="fn-name">', item$name, '</h2>\n',
       '          </div>\n',
@@ -200,6 +395,9 @@ for (sf in sorted_files) {
       '            <span class="fn-source-tag">Source: <code>R/', sf, '</code></span>\n',
       '          </div>\n',
       '        </div>\n',
+      deprecation_notice(item),
+      all_in_one_panel(item),
+      included_in_note(item),
       '        <div class="fn-body">\n',
       item$content, '\n',
       '        </div>\n',
@@ -214,7 +412,7 @@ for (sf in sorted_files) {
     '          <span class="file-section-icon">📁</span>\n',
     '          <div>\n',
     '            <h2 class="file-section-title">', sf, '</h2>\n',
-    '            <p class="file-section-desc">', fn_count, ' functions defined in <code>R/', sf, '</code></p>\n',
+    '            <p class="file-section-desc">', fn_count, ' functions defined in <code>R/', sf, '</code>', tag_text, '</p>\n',
     '          </div>\n',
     '        </div>\n',
     '        <span class="file-section-count">', fn_count, ' functions</span>\n',
@@ -227,6 +425,20 @@ for (sf in sorted_files) {
   main_sections_html <- c(main_sections_html, main_sec)
 }
 
+# Quick filter buttons, one per tag that some function has
+all_tags <- unlist(lapply(fn_data, fn_tags))
+tag_filters_html <- unlist(lapply(names(tag_info), function(tag) {
+  n <- sum(all_tags == tag)
+  if (n == 0) {
+    return(NULL)
+  }
+  paste0(
+    '      <button type="button" class="tag-filter tag-filter-', tag_info[[tag]]$class,
+    '" data-tag="', tag, '" aria-pressed="false"><span class="tag-dot"></span>',
+    tag_info[[tag]]$label, ' <span class="pill-badge">', n, "</span></button>"
+  )
+}))
+
 # Assemble final HTML using template files or inline fallback
 if (file.exists("templates/template.html") && file.exists("templates/styles.css") && file.exists("templates/app.js")) {
   tpl <- paste(readLines("templates/template.html", warn = FALSE), collapse = "\n")
@@ -237,6 +449,7 @@ if (file.exists("templates/template.html") && file.exists("templates/styles.css"
   html_out <- sub("/* {{CSS}} */", css, html_out, fixed = TRUE)
   html_out <- sub("/* {{JS}} */", js, html_out, fixed = TRUE)
   html_out <- sub("<!-- {{PILLS}} -->", paste(pills_html, collapse = "\n"), html_out, fixed = TRUE)
+  html_out <- sub("<!-- {{TAG_FILTERS}} -->", paste(tag_filters_html, collapse = "\n"), html_out, fixed = TRUE)
   html_out <- sub("<!-- {{NAV}} -->", paste(nav_sections_html, collapse = "\n"), html_out, fixed = TRUE)
   html_out <- sub("<!-- {{CONTENT}} -->", paste(main_sections_html, collapse = "\n"), html_out, fixed = TRUE)
 } else {

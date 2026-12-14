@@ -209,6 +209,9 @@
 #'   ni = c(10, 8, 12, 9, 7, 3),
 #'   prop_cond = function(v) v >= 2
 #' )
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_mean()], [pipsa_quasi_variance()] and
+#' [pipsa_variance()] (`$var_biased`).
 #' @export
 pipsa_point_estimators <- function(x, ni = NULL, prop_cond = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
@@ -1030,6 +1033,11 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #'   alpha = 0.03, alt = "!=",
 #'   n1 = 250, n2 = 260, succ1 = 40, succ2 = 58
 #' )
+#' @section All-in-one:
+#' Besides the test, gives the confidence interval of [pipsa_ci_mean()],
+#' [pipsa_ci_variance()], [pipsa_ci_proportion()], [pipsa_ci_poisson()],
+#' [pipsa_ci_diff_means()], [pipsa_ci_ratio_variances()] or
+#' [pipsa_ci_diff_proportions()] (`$ci`), depending on `type`.
 #' @export
 pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
                      # 1-sample aliases (avoid partial-matching errors)
@@ -1411,6 +1419,9 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
 #' @examples
 #' tab <- matrix(c(50, 72, 62, 50), nrow = 2, byrow = TRUE)
 #' pipsa_chisq_independence(tab, alpha = 0.05)
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_chi_square()] (`$statistic`) and
+#' [pipsa_expected_frequencies()] (`$expected`).
 #' @export
 pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
   op <- options(digits = 15) # show exact values in full; restored on exit

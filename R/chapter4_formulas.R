@@ -20,7 +20,10 @@ pipsa_combination <- function(x, y) {
   choose(x, y)
 }
 
-#' Total probability
+#' Total probability (deprecated)
+#'
+#' Deprecated: use `pipsa_bayes(priors, conds)$p_B` instead, which also gives
+#' the posteriors P(A_i | B).
 #'
 #' Computes the total probability P(B) from the priors P(A_i) of a partition
 #' and the conditional probabilities P(B | A_i). Despite its name, it does not
@@ -33,23 +36,23 @@ pipsa_combination <- function(x, y) {
 #' P(B).
 #' Do not confuse independent events (P(A n B) = P(A)P(B)) with incompatible
 #' events (P(A n B) = 0).
+#' Dependencies: pipsa_bayes().
 #'
-#' @param x An array of prior probabilities P(A_i).
+#' @param x An array of prior probabilities P(A_i) (they should add up to 1).
 #' @param y An array of conditional probabilities P(B | A_i).
 #' @return The total probability P(B), as a number between 0 and 1. It is also
 #'   printed followed by "%", but the value is NOT a percentage.
 #' @examples
-#' pipsa_conditional_probability(c(0.1, 0.2, 0.3), c(0.01, 0.02, 0.03))
+#' pipsa_conditional_probability(c(0.2, 0.5, 0.3), c(0.01, 0.02, 0.03))
+#' # Use instead:
+#' pipsa_bayes(c(0.2, 0.5, 0.3), c(0.01, 0.02, 0.03))$p_B
 #' @export
 pipsa_conditional_probability <- function(x, y) {
-  if (length(x) != length(y)) {
-    stop("x (priors) and y (conditional probabilities) must have the same length")
-  }
-  # both x and y will be an array of probabilities, c(a, b, c, ...)
-  d <- 0
-  for (i in seq_along(x)) {
-    d <- d + x[i] * y[i]
-  }
+  .Deprecated("pipsa_bayes", msg = paste(
+    "pipsa_conditional_probability() is deprecated: it computes the total",
+    "probability P(B).\nUse pipsa_bayes(priors, conds)$p_B instead."
+  ))
+  d <- pipsa_bayes(x, y)$p_B
   print(paste(d, "%"))
   d
 }

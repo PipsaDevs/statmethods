@@ -28,13 +28,16 @@ pipsa_quantile <- function(x, y, ni = NULL) {
 #'
 #' @param x The vector with raw numeric values
 #' @param y The desired percentile, in percentage (e.g. 90) or decimal format
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The percentile y of x
 #' @examples
 #' pipsa_percentile(c(1, 1, 2, 5, -54, 9, 67), 90)
+#' pipsa_percentile(c(1, 2, 3), 50, ni = c(5, 1, 1)) # 1
 #' @export
-pipsa_percentile <- function(x, y) {
+pipsa_percentile <- function(x, y, ni = NULL) {
   # alias function
-  pipsa_quantile(x, y)
+  pipsa_quantile(x, y, ni)
 }
 
 #' Quartile
@@ -211,7 +214,8 @@ pipsa_mean_deviation <- function(x, p = mean(x)) {
 #'
 #' Computes the mean squared error
 #' of a sample with respect to a point p
-#' (defaults to the mean).
+#' (defaults to the mean): the moment of order 2 w.r.t. p.
+#' With the default p it equals the population variance.
 #'
 #' @param x A numeric vector.
 #' @param p A reference numeric value (defaults to mean(x)).
@@ -220,7 +224,7 @@ pipsa_mean_deviation <- function(x, p = mean(x)) {
 #' pipsa_mse(c(1, 2, 3, 4, 5))
 #' @export
 pipsa_mse <- function(x, p = mean(x)) {
-  mean((x - p)^2)
+  pipsa_moment(x, 2, p)
 }
 
 #' Population Variance
@@ -474,7 +478,8 @@ pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
 
 #' Root mean square (rms)
 #'
-#' Computes the root mean square AKA the quadratic mean
+#' Computes the root mean square AKA the quadratic mean: the square root of
+#' the ordinary moment of order 2.
 #'
 #' @param x Numeric vector of raw data, or the distinct values if `ni` is given
 #' @param ni Optional absolute frequencies n_i of each value in `x`
@@ -485,8 +490,7 @@ pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
 #' pipsa_rms(c(0, 2, 4), ni = c(1, 3, 2))
 #' @export
 pipsa_rms <- function(x, ni = NULL) {
-  if (!is.null(ni)) x <- rep(x, ni)
-  sqrt(mean(x^2))
+  sqrt(pipsa_ord_moment(x, 2, ni))
 }
 
 
@@ -514,27 +518,18 @@ pipsa_quantile_continuous <- function(c, N, L, N_prev, ni, ai) {
 
 #' Generate vector from data and frequencies
 #'
-#' Generates a vector with given data and frequencies
+#' Generates a vector with given data and frequencies (same as `rep(x, n)`)
 #' @param x Vector of values
-#' @param n Vector of frequencies
+#' @param n Vector of frequencies (non-negative integers; a value with
+#'   frequency 0 does not appear)
 #' @return A vector with each value of x
-#' repeating by its respective y frequencies
+#' repeating by its respective n frequencies
 #' @examples
 #' pipsa_generate_vector_with_frequencies(c(1, 2, 3), c(4, 5, 6))
+#' pipsa_generate_vector_with_frequencies(c(1, 2, 3), c(1, 0, 2)) # 1 3 3
 #' @export
 pipsa_generate_vector_with_frequencies <- function(x, n) {
-  res <- c()
-
-  index <- 1
-
-  for (i in seq_along(n)) {
-    for (j in 1:n[i]) {
-      res <- c(res, x[i])
-      index <- index + 1
-    }
-  }
-
-  res
+  rep(x, n)
 }
 
 #' Vector info
@@ -550,6 +545,10 @@ pipsa_generate_vector_with_frequencies <- function(x, n) {
 #' skewness, kurtosis, and outliers
 #' @examples
 #' pipsa_vector_info(c(1, 2, 3, 4, 5))
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_stat_mode()], [pipsa_iqr()],
+#' [pipsa_variance()], [pipsa_std_deviation()], [pipsa_cv()],
+#' [pipsa_f_skewness()], [pipsa_kurtosis()] and [pipsa_detect_outliers()].
 #' @export
 pipsa_vector_info <- function(x, print = TRUE) {
   outliers <- pipsa_detect_outliers(x)
@@ -596,35 +595,36 @@ pipsa_vector_info <- function(x, print = TRUE) {
   )
 }
 
-#' Frequency Distribution from histogram
+#' Frequency Distribution from histogram (deprecated)
+#'
+#' Deprecated: use [pipsa_reconstruct_histogram()] instead, with
+#' `a_i = diff(breaks)`. It computes the same frequencies n_i = h_i * a_i and
+#' also gives f_i, N_i, F_i (and can rescale to a total N).
 #'
 #' Creates a frequency distribution board with info
 #'
 #' @param breaks Vector with each of the "cuts" in the x axis
 #' @param heights Vector with each of the heigths as shown in the y axis
-#' @param barplot Plots the bar to check if the inputs are correct
+#' @param barplot Not used; kept so that old calls still work.
 #' @return data.Frame with the frequency distribution
 #' @examples
 #' pipsa_freq_distribution_from_histogram(c(0, 10, 50, 100), c(3.22, 1.34, 0.41))
+#' # Use instead:
+#' pipsa_reconstruct_histogram(c(3.22, 1.34, 0.41), diff(c(0, 10, 50, 100)))
 #' @export
-pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
-  widths <- diff(breaks)
-
-  frequencies <- widths * heights
-
-  intervals <- c()
-  for (i in 2:length(breaks)) {
-    new <- paste("[", breaks[i - 1], ", ", breaks[i], ")")
-    intervals <- c(intervals, new)
-  }
-
+pipsa_freq_distribution_from_histogram <- function(breaks, heights,
+                                                   barplot = NULL) {
+  .Deprecated("pipsa_reconstruct_histogram")
+  k <- length(breaks)
+  intervals <- paste("[", breaks[-k], ", ", breaks[-1], ")")
   print(intervals)
 
+  hist_table <- pipsa_reconstruct_histogram(heights, diff(breaks))
   data.frame(
     Interval = intervals,
-    Width = widths,
-    Height = heights,
-    Frequency = frequencies
+    Width = hist_table$a_i,
+    Height = hist_table$h_i,
+    Frequency = hist_table$n_i
   )
 }
 
@@ -649,6 +649,10 @@ pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
 #' @examples
 #' pipsa_freq_table(c(2, 1, 3, 2, 2, 1))
 #' pipsa_freq_table(c(0, 1, 2), ni = c(4, 5, 1))
+#' @section All-in-one:
+#' Its columns are the results of [pipsa_absolute_freq()],
+#' [pipsa_relative_freq()], [pipsa_cum_absolute_freq()] and
+#' [pipsa_cum_relative_freq()].
 #' @export
 pipsa_freq_table <- function(x, ni = NULL) {
   # Step 1: Values x_i and absolute frequencies n_i (sorted by x_i)
@@ -775,6 +779,7 @@ pipsa_median <- function(x, ni = NULL) {
 #' Grouped data. Median class = first class with N_i >= N/2. Inside it,
 #' linear interpolation:
 #' Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
+#' Dependencies: pipsa_quantile_intervals().
 #'
 #' @param L_inf Numeric vector of lower class limits L_(i-1).
 #' @param L_sup Numeric vector of upper class limits L_i.
@@ -787,15 +792,8 @@ pipsa_median <- function(x, ni = NULL) {
 #' pipsa_median_intervals(L_inf, L_sup, ni)
 #' @export
 pipsa_median_intervals <- function(L_inf, L_sup, ni) {
-  # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
-  N <- sum(ni)
-  cumulative <- cumsum(ni)
-  previous_cumulative <- c(0, cumulative)[1:length(ni)]
-  # Step 2: Median class = first class with N_i >= N/2
-  i <- which(cumulative >= N / 2 - 1e-9 & ni > 0)[1]
-  # Step 3: Linear interpolation inside the class
-  width <- L_sup[i] - L_inf[i]
-  median_x <- L_inf[i] + (N / 2 - previous_cumulative[i]) / ni[i] * width
+  # Step 1: The median is the quantile of order 0.5
+  median_x <- unname(pipsa_quantile_intervals(L_inf, L_sup, ni, 0.5))
   return(median_x)
 }
 
@@ -1016,6 +1014,9 @@ pipsa_linear_transform_stats <- function(mean_x, var_x, a, b) {
 #'   criterion_fisher); the last four are texts.
 #' @examples
 #' pipsa_symmetry_criteria(c(1, 2, 3, 4), ni = c(5, 9, 4, 2))
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_mean()], [pipsa_median()],
+#' [pipsa_stat_mode()], [pipsa_quantile()] (Q1 and Q3) and [pipsa_f_skewness()].
 #' @export
 pipsa_symmetry_criteria <- function(x, ni = NULL) {
   # Step 1: Mean, median, mode(s), quartiles and Fisher skewness

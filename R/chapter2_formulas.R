@@ -51,9 +51,9 @@ pipsa_table_from_variables <- function(x, y) {
 #'
 #' @param x A vector for variable X.
 #' @param y A vector for variable Y.
-#' @return A contingency table.
+#' @return A contingency table with the row and column totals (`Sum`).
 #' @examples
-#' pipsa_table_from_variables(c(1, 1, 2, 2), c("A", "B", "A", "B"))
+#' pipsa_freq_distribution(c(1, 1, 2, 2), c("A", "B", "A", "B"))
 #' @export
 pipsa_freq_distribution <- function(x, y) {
   table <- pipsa_table_from_variables(x, y)
@@ -620,6 +620,8 @@ pipsa_plane_fit <- function(x, y, z) {
 #' y <- c(2.1, 3.9, 8.2, 15.8, 32.5, 63.0)
 #' res <- pipsa_compare_models(x, y, x_predict = 7, plot = FALSE)
 #' res$best_model$equation
+#' @section All-in-one:
+#' Runs [pipsa_model_func()] with all seven fittings and ranks them.
 #' @export
 pipsa_compare_models <- function(x, y, x_predict = NULL, plot = TRUE) {
   keys <- c("l", "lo", "e", "p", "i", "q", "t")
@@ -876,6 +878,9 @@ pipsa_identify_regression_lines <- function(line1, line2) {
 #' @examples
 #' tab <- matrix(c(20, 10, 15, 30, 25, 10), nrow = 2, byrow = TRUE)
 #' pipsa_marginal_distributions(tab)
+#' @section All-in-one:
+#' Gives in one call the results of [pipsa_marginal_x()] and
+#' [pipsa_marginal_y()], from a table instead of two vectors.
 #' @export
 pipsa_marginal_distributions <- function(tab) {
   # Step 1: Plain matrix and total N
@@ -906,6 +911,9 @@ pipsa_marginal_distributions <- function(tab) {
 #' @examples
 #' tab <- matrix(c(20, 10, 15, 30, 25, 10), nrow = 2, byrow = TRUE)
 #' pipsa_cond_distributions(tab)
+#' @section All-in-one:
+#' Gives at once every conditional distribution that [pipsa_cond_dist_gen()]
+#' computes one by one.
 #' @export
 pipsa_cond_distributions <- function(tab) {
   # Step 1: Plain matrix, row totals n_i. and column totals n_.j
@@ -927,6 +935,7 @@ pipsa_cond_distributions <- function(tab) {
 #' Frequencies the table WOULD have if X and Y were independent:
 #' e_ij = n_i. * n_.j / N
 #' They keep the same marginal totals as the observed table.
+#' Dependencies: pipsa_expected_from_marginals().
 #'
 #' @param tab Table of frequencies n_ij.
 #' @return A matrix of expected frequencies e_ij.
@@ -935,11 +944,10 @@ pipsa_cond_distributions <- function(tab) {
 #' pipsa_expected_frequencies(tab)
 #' @export
 pipsa_expected_frequencies <- function(tab) {
-  # Step 1: Plain matrix, totals and N
+  # Step 1: Plain matrix
   n_ij <- unclass(as.matrix(tab))
-  N <- sum(n_ij)
-  # Step 2: e_ij = n_i. * n_.j / N
-  expected <- outer(rowSums(n_ij), colSums(n_ij)) / N
+  # Step 2: e_ij = n_i. * n_.j / N from the row and column totals
+  expected <- pipsa_expected_from_marginals(rowSums(n_ij), colSums(n_ij))
   dimnames(expected) <- dimnames(n_ij)
   return(expected)
 }
