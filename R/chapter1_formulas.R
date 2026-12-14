@@ -591,35 +591,36 @@ pipsa_vector_info <- function(x, print = TRUE) {
   )
 }
 
-#' Frequency Distribution from histogram
+#' Frequency Distribution from histogram (deprecated)
+#'
+#' Deprecated: use [pipsa_reconstruct_histogram()] instead, with
+#' `a_i = diff(breaks)`. It computes the same frequencies n_i = h_i * a_i and
+#' also gives f_i, N_i, F_i (and can rescale to a total N).
 #'
 #' Creates a frequency distribution board with info
 #'
 #' @param breaks Vector with each of the "cuts" in the x axis
 #' @param heights Vector with each of the heigths as shown in the y axis
-#' @param barplot Plots the bar to check if the inputs are correct
+#' @param barplot Not used; kept so that old calls still work.
 #' @return data.Frame with the frequency distribution
 #' @examples
 #' pipsa_freq_distribution_from_histogram(c(0, 10, 50, 100), c(3.22, 1.34, 0.41))
+#' # Use instead:
+#' pipsa_reconstruct_histogram(c(3.22, 1.34, 0.41), diff(c(0, 10, 50, 100)))
 #' @export
-pipsa_freq_distribution_from_histogram <- function(breaks, heights, barplot) {
-  widths <- diff(breaks)
-
-  frequencies <- widths * heights
-
-  intervals <- c()
-  for (i in 2:length(breaks)) {
-    new <- paste("[", breaks[i - 1], ", ", breaks[i], ")")
-    intervals <- c(intervals, new)
-  }
-
+pipsa_freq_distribution_from_histogram <- function(breaks, heights,
+                                                   barplot = NULL) {
+  .Deprecated("pipsa_reconstruct_histogram")
+  k <- length(breaks)
+  intervals <- paste("[", breaks[-k], ", ", breaks[-1], ")")
   print(intervals)
 
+  hist_table <- pipsa_reconstruct_histogram(heights, diff(breaks))
   data.frame(
     Interval = intervals,
-    Width = widths,
-    Height = heights,
-    Frequency = frequencies
+    Width = hist_table$a_i,
+    Height = hist_table$h_i,
+    Frequency = hist_table$n_i
   )
 }
 
