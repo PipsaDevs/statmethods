@@ -48,7 +48,7 @@ pipsa_combination <- function(x, y) {
 #' pipsa_bayes(c(0.2, 0.5, 0.3), c(0.01, 0.02, 0.03))$p_B
 #' @export
 pipsa_conditional_probability <- function(x, y) {
-  .Deprecated(msg = paste(
+  .Deprecated("pipsa_bayes", msg = paste(
     "pipsa_conditional_probability() is deprecated: it computes the total",
     "probability P(B).\nUse pipsa_bayes(priors, conds)$p_B instead."
   ))
