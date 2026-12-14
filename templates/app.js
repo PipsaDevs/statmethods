@@ -53,7 +53,8 @@ function filterList() {
 
     group.querySelectorAll(".nav-sublist li").forEach(function(li) {
       var fnName = (li.getAttribute("data-fn") || li.textContent).toLowerCase();
-      var match = !q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1;
+      var tags = (li.getAttribute("data-tags") || "").toLowerCase();
+      var match = !q || fnName.indexOf(q) !== -1 || fileName.indexOf(q) !== -1 || tags.indexOf(q) !== -1;
       li.style.display = match ? "" : "none";
       if (match) groupMatches++;
     });

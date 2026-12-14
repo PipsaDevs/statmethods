@@ -17,6 +17,11 @@
   --badge-fn-text: #1d4ed8;
   --badge-file-bg: #ede9fe;
   --badge-file-text: #6d28d9;
+  --deprecated: #dc2626;
+  --deprecated-bg: #fef2f2;
+  --deprecated-border: #fecaca;
+  --badge-deprecated-bg: #dc2626;
+  --badge-deprecated-text: #ffffff;
   --file-header-bg: #ffffff;
   --file-header-border: #e2e8f0;
   --nav-group-bg: #f8fafc;
@@ -49,6 +54,11 @@ html[data-theme="dark"] {
   --badge-fn-text: #93c5fd;
   --badge-file-bg: #2e1d54;
   --badge-file-text: #c4b5fd;
+  --deprecated: #f87171;
+  --deprecated-bg: rgba(248, 113, 113, 0.1);
+  --deprecated-border: rgba(248, 113, 113, 0.35);
+  --badge-deprecated-bg: #b91c1c;
+  --badge-deprecated-text: #fef2f2;
   --file-header-bg: #151d30;
   --file-header-border: #243048;
   --nav-group-bg: #111827;
@@ -223,3 +233,25 @@ main { flex: 1; overflow-y: auto; padding: 32px 48px 120px; scroll-behavior: smo
 .fn-body table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; }
 .fn-body table td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .no-results { display: none; background: var(--surface); border: 1px dashed var(--border); border-radius: 8px; padding: 48px 24px; text-align: center; }
+
+/* Deprecated functions: red badge and banner, red tag in the sidebar */
+.badge-deprecated { background: var(--badge-deprecated-bg); color: var(--badge-deprecated-text); }
+.fn-card-deprecated { border-left: 4px solid var(--deprecated); }
+.fn-card-deprecated:target { border-left-color: var(--deprecated); }
+.fn-card-deprecated .fn-name { color: var(--text-muted); text-decoration: line-through; text-decoration-color: var(--deprecated); }
+.deprecation-notice {
+  background: var(--deprecated-bg); border: 1px solid var(--deprecated-border);
+  border-left: 4px solid var(--deprecated); border-radius: 6px;
+  padding: 10px 14px; margin-bottom: 16px; font-size: 0.9rem; color: var(--text);
+}
+.deprecation-notice strong { color: var(--deprecated); }
+.deprecation-notice a { color: var(--primary); }
+.deprecation-notice code { font-family: monospace; background: var(--code-bg); padding: 2px 6px; border-radius: 4px; }
+.nav-item-deprecated { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.nav-item-deprecated .nav-item-name { text-decoration: line-through; text-decoration-color: var(--deprecated); opacity: 0.75; overflow: hidden; text-overflow: ellipsis; }
+.nav-tag-deprecated {
+  flex-shrink: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em;
+  color: var(--badge-deprecated-text); background: var(--badge-deprecated-bg);
+  padding: 1px 5px; border-radius: 4px;
+}

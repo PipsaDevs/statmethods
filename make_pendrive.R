@@ -136,6 +136,68 @@ for (f in rd_files) {
 }
 unlink(temp_html_dir, recursive = TRUE)
 
+# Mark the deprecated functions: those whose body calls .Deprecated(). The
+# replacement is the `new` argument of that call (NA if it doesn't give one).
+find_call <- function(expr, fn_name) {
+  if (!is.call(expr)) {
+    return(NULL)
+  }
+  if (identical(expr[[1]], as.name(fn_name))) {
+    return(expr)
+  }
+  # Index, don't loop over the elements: x[, 1] has an empty argument
+  for (i in seq_along(expr)[-1]) {
+    found <- find_call(expr[[i]], fn_name)
+    if (!is.null(found)) {
+      return(found)
+    }
+  }
+  NULL
+}
+
+find_deprecated <- function(r_files) {
+  replacements <- c()
+  for (rf in r_files) {
+    for (ex in as.list(parse(rf, keep.source = FALSE))) {
+      is_fn_def <- is.call(ex) && length(ex) == 3 &&
+        as.character(ex[[1]]) %in% c("<-", "=") && is.name(ex[[2]]) &&
+        is.call(ex[[3]]) && identical(ex[[3]][[1]], as.name("function"))
+      if (!is_fn_def) next
+      dep_call <- find_call(ex[[3]][[3]], ".Deprecated")
+      if (is.null(dep_call)) next
+      new_fn <- match.call(.Deprecated, dep_call)$new
+      replacements[as.character(ex[[2]])] <- if (is.character(new_fn)) new_fn else NA
+    }
+  }
+  replacements
+}
+
+deprecated_fns <- find_deprecated(r_files)
+for (fn_name in intersect(names(deprecated_fns), names(fn_data))) {
+  fn_data[[fn_name]]$deprecated <- TRUE
+  fn_data[[fn_name]]$replacement <- deprecated_fns[[fn_name]]
+}
+cat(paste0("      Marked ", length(deprecated_fns), " deprecated functions\n"))
+
+# Red banner of a deprecated function, linking to its replacement
+deprecation_notice <- function(item) {
+  if (!isTRUE(item$deprecated)) {
+    return("")
+  }
+  use <- if (is.na(item$replacement)) {
+    ""
+  } else {
+    paste0(
+      ' Use <a href="#fn-', item$replacement, '"><code>', item$replacement,
+      "()</code></a> instead."
+    )
+  }
+  paste0(
+    '        <div class="deprecation-notice"><strong>Deprecated.</strong>', use,
+    " It still works, but warns and may be removed in a future version.</div>\n"
+  )
+}
+
 # Sort files logically: chapter1, chapter2, chapter3, chapter4, then others
 all_files <- unique(sapply(fn_data, function(x) x$file))
 file_order_key <- function(files) {
@@ -157,6 +219,8 @@ for (sf in sorted_files) {
   fns_in_file <- fn_data[sapply(fn_data, function(x) x$file == sf)]
   fns_in_file <- fns_in_file[order(names(fns_in_file))]
   fn_count <- length(fns_in_file)
+  dep_count <- sum(sapply(fns_in_file, function(item) isTRUE(item$deprecated)))
+  dep_text <- if (dep_count > 0) paste0(" · ", dep_count, " deprecated") else ""
 
   # Quick jump pill
   pills_html <- c(pills_html, paste0(
@@ -167,7 +231,16 @@ for (sf in sorted_files) {
 
   # Sidebar navigation list items
   sublist_items <- sapply(fns_in_file, function(item) {
-    paste0('          <li data-fn="', item$name, '"><a href="#fn-', item$name, '" class="nav-item">', item$name, '</a></li>')
+    if (isTRUE(item$deprecated)) {
+      paste0(
+        '          <li data-fn="', item$name, '" data-tags="deprecated">',
+        '<a href="#fn-', item$name, '" class="nav-item nav-item-deprecated" title="', item$name, ' (deprecated)">',
+        '<span class="nav-item-name">', item$name, '</span>',
+        '<span class="nav-tag-deprecated">deprecated</span></a></li>'
+      )
+    } else {
+      paste0('          <li data-fn="', item$name, '"><a href="#fn-', item$name, '" class="nav-item">', item$name, '</a></li>')
+    }
   })
 
   nav_sec <- paste0(
@@ -188,11 +261,14 @@ for (sf in sorted_files) {
 
   # Main content cards
   cards_in_sec <- sapply(fns_in_file, function(item) {
+    is_dep <- isTRUE(item$deprecated)
     paste0(
-      '      <article class="fn-card" id="fn-', item$name, '" data-fn="', item$name, '" data-file="', sf, '">\n',
+      '      <article class="fn-card', if (is_dep) " fn-card-deprecated", '" id="fn-', item$name,
+      '" data-fn="', item$name, '" data-file="', sf, '">\n',
       '        <div class="fn-header">\n',
       '          <div class="fn-header-left">\n',
       '            <span class="badge badge-fn">Function</span>\n',
+      if (is_dep) '            <span class="badge badge-deprecated">Deprecated</span>\n',
       '            <span class="badge badge-file" title="Defined in ', sf, '">📁 ', sf, '</span>\n',
       '            <h2 class="fn-name">', item$name, '</h2>\n',
       '          </div>\n',
@@ -200,6 +276,7 @@ for (sf in sorted_files) {
       '            <span class="fn-source-tag">Source: <code>R/', sf, '</code></span>\n',
       '          </div>\n',
       '        </div>\n',
+      deprecation_notice(item),
       '        <div class="fn-body">\n',
       item$content, '\n',
       '        </div>\n',
@@ -214,7 +291,7 @@ for (sf in sorted_files) {
     '          <span class="file-section-icon">📁</span>\n',
     '          <div>\n',
     '            <h2 class="file-section-title">', sf, '</h2>\n',
-    '            <p class="file-section-desc">', fn_count, ' functions defined in <code>R/', sf, '</code></p>\n',
+    '            <p class="file-section-desc">', fn_count, ' functions defined in <code>R/', sf, '</code>', dep_text, '</p>\n',
     '          </div>\n',
     '        </div>\n',
     '        <span class="file-section-count">', fn_count, ' functions</span>\n',
