@@ -927,6 +927,7 @@ pipsa_cond_distributions <- function(tab) {
 #' Frequencies the table WOULD have if X and Y were independent:
 #' e_ij = n_i. * n_.j / N
 #' They keep the same marginal totals as the observed table.
+#' Dependencies: pipsa_expected_from_marginals().
 #'
 #' @param tab Table of frequencies n_ij.
 #' @return A matrix of expected frequencies e_ij.
@@ -935,11 +936,10 @@ pipsa_cond_distributions <- function(tab) {
 #' pipsa_expected_frequencies(tab)
 #' @export
 pipsa_expected_frequencies <- function(tab) {
-  # Step 1: Plain matrix, totals and N
+  # Step 1: Plain matrix
   n_ij <- unclass(as.matrix(tab))
-  N <- sum(n_ij)
-  # Step 2: e_ij = n_i. * n_.j / N
-  expected <- outer(rowSums(n_ij), colSums(n_ij)) / N
+  # Step 2: e_ij = n_i. * n_.j / N from the row and column totals
+  expected <- pipsa_expected_from_marginals(rowSums(n_ij), colSums(n_ij))
   dimnames(expected) <- dimnames(n_ij)
   return(expected)
 }

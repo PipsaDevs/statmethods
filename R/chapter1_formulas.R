@@ -28,13 +28,16 @@ pipsa_quantile <- function(x, y, ni = NULL) {
 #'
 #' @param x The vector with raw numeric values
 #' @param y The desired percentile, in percentage (e.g. 90) or decimal format
+#' @param ni Optional absolute frequencies n_i of each value in `x`
+#'   (non-negative integers); each value is then counted `ni` times.
 #' @return The percentile y of x
 #' @examples
 #' pipsa_percentile(c(1, 1, 2, 5, -54, 9, 67), 90)
+#' pipsa_percentile(c(1, 2, 3), 50, ni = c(5, 1, 1)) # 1
 #' @export
-pipsa_percentile <- function(x, y) {
+pipsa_percentile <- function(x, y, ni = NULL) {
   # alias function
-  pipsa_quantile(x, y)
+  pipsa_quantile(x, y, ni)
 }
 
 #' Quartile
@@ -211,7 +214,8 @@ pipsa_mean_deviation <- function(x, p = mean(x)) {
 #'
 #' Computes the mean squared error
 #' of a sample with respect to a point p
-#' (defaults to the mean).
+#' (defaults to the mean): the moment of order 2 w.r.t. p.
+#' With the default p it equals the population variance.
 #'
 #' @param x A numeric vector.
 #' @param p A reference numeric value (defaults to mean(x)).
@@ -220,7 +224,7 @@ pipsa_mean_deviation <- function(x, p = mean(x)) {
 #' pipsa_mse(c(1, 2, 3, 4, 5))
 #' @export
 pipsa_mse <- function(x, p = mean(x)) {
-  mean((x - p)^2)
+  pipsa_moment(x, 2, p)
 }
 
 #' Population Variance
@@ -474,7 +478,8 @@ pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
 
 #' Root mean square (rms)
 #'
-#' Computes the root mean square AKA the quadratic mean
+#' Computes the root mean square AKA the quadratic mean: the square root of
+#' the ordinary moment of order 2.
 #'
 #' @param x Numeric vector of raw data, or the distinct values if `ni` is given
 #' @param ni Optional absolute frequencies n_i of each value in `x`
@@ -485,8 +490,7 @@ pipsa_detect_outliers <- function(x, ni = NULL, exclusive = FALSE) {
 #' pipsa_rms(c(0, 2, 4), ni = c(1, 3, 2))
 #' @export
 pipsa_rms <- function(x, ni = NULL) {
-  if (!is.null(ni)) x <- rep(x, ni)
-  sqrt(mean(x^2))
+  sqrt(pipsa_ord_moment(x, 2, ni))
 }
 
 
@@ -766,6 +770,7 @@ pipsa_median <- function(x, ni = NULL) {
 #' Grouped data. Median class = first class with N_i >= N/2. Inside it,
 #' linear interpolation:
 #' Me = L_(i-1) + ( (N/2 - N_(i-1)) / n_i ) * a_i
+#' Dependencies: pipsa_quantile_intervals().
 #'
 #' @param L_inf Numeric vector of lower class limits L_(i-1).
 #' @param L_sup Numeric vector of upper class limits L_i.
@@ -778,15 +783,8 @@ pipsa_median <- function(x, ni = NULL) {
 #' pipsa_median_intervals(L_inf, L_sup, ni)
 #' @export
 pipsa_median_intervals <- function(L_inf, L_sup, ni) {
-  # Step 1: Total N, cumulative frequencies N_i and previous cumulative N_(i-1)
-  N <- sum(ni)
-  cumulative <- cumsum(ni)
-  previous_cumulative <- c(0, cumulative)[1:length(ni)]
-  # Step 2: Median class = first class with N_i >= N/2
-  i <- which(cumulative >= N / 2 - 1e-9 & ni > 0)[1]
-  # Step 3: Linear interpolation inside the class
-  width <- L_sup[i] - L_inf[i]
-  median_x <- L_inf[i] + (N / 2 - previous_cumulative[i]) / ni[i] * width
+  # Step 1: The median is the quantile of order 0.5
+  median_x <- unname(pipsa_quantile_intervals(L_inf, L_sup, ni, 0.5))
   return(median_x)
 }
 
