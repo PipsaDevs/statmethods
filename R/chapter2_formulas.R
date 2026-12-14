@@ -51,9 +51,9 @@ pipsa_table_from_variables <- function(x, y) {
 #'
 #' @param x A vector for variable X.
 #' @param y A vector for variable Y.
-#' @return A contingency table.
+#' @return A contingency table with the row and column totals (`Sum`).
 #' @examples
-#' pipsa_table_from_variables(c(1, 1, 2, 2), c("A", "B", "A", "B"))
+#' pipsa_freq_distribution(c(1, 1, 2, 2), c("A", "B", "A", "B"))
 #' @export
 pipsa_freq_distribution <- function(x, y) {
   table <- pipsa_table_from_variables(x, y)
