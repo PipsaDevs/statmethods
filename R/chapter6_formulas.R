@@ -1497,8 +1497,11 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 #'   `p`, or `mean` and `sd`; `mu` and `sigma` also work); parameters not given
 #'   are estimated from the sample and counted in `m`. Unnamed or unknown names
 #'   are an error.
-#' @param m Number of extra parameters estimated from the sample, added to those
-#'   estimated automatically (default 0).
+#' @param m Total number of parameters estimated from the sample: the m of
+#'   df = k - m - 1, counting those you estimated yourself and passed in
+#'   `params` (e.g. `params = c(lambda = xbar)` with `m = 1`). Default 0: only
+#'   the ones estimated here count. A smaller m than those is ignored with a
+#'   warning.
 #' @param merge_rule How to merge classes with e_i < 5: with the `"smaller"`
 #'   neighbour (default) or always to the `"right"`.
 #' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
@@ -1689,10 +1692,11 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   }
 
   # Step C: Chi-square statistic, df = k - m - 1, critical value & p-value
-  if (m_user > 0 && m_est == 0) m_est <- m_user
-  if (m_user > 0 && m_est != m_user) {
-    warning("m = ", m_user, " ignored: ", m_est, " parameter(s) were estimated from the sample")
+  # m is the total estimated from the sample (by hand in params + here)
+  if (m_user > 0 && m_user < m_est) {
+    warning("m = ", m_user, " ignored: ", m_est, " parameter(s) were estimated from the sample here")
   }
+  m_est <- max(m_est, m_user)
   df <- length(o) - m_est - 1
   if (df < 1) stop("Not enough classes after merging (df = ", df, " < 1)")
   stat <- sum((o - e)^2 / e)
