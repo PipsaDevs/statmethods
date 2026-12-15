@@ -507,7 +507,7 @@ pipsa_system_reliability <- function(p, k = NULL) {
   if (any(p < 0) || any(p > 1)) stop("All probabilities in p must be in [0, 1]")
   n <- length(p)
   dist <- 1
-  for (pi in p) dist <- c(dist * (1 - pi), 0) + c(0, dist * pi)
+  for (pk in p) dist <- c(dist * (1 - pk), 0) + c(0, dist * pk)
   names(dist) <- as.character(0:n)
   out <- list(
     p_series = prod(p),
