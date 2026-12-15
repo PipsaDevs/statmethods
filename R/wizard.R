@@ -572,15 +572,17 @@
 #' @param opt Other data the goal accepts (not asked; no penalty when ticked).
 #'   `"a+b+c"` means "any of these" (the student ticks the ones given).
 #' @param rules Names of `.pipsa_wiz_rules` to ask after the data.
+#' @param topic Its exam briefing in `.pipsa_wiz_topics` (shown once picked).
 #' @param labels Labels that replace the catalog's for this goal only (when a
 #'   name means something else here, e.g. `a` in Y = aX + b).
 #' @noRd
 .pipsa_wiz_goal <- function(ch, type, label, ask = NULL, set = list(),
                             fields = character(), opt = character(),
-                            rules = character(), labels = character()) {
+                            rules = character(), topic = NULL,
+                            labels = character()) {
   list(
     ch = ch, type = type, label = label, ask = ask, set = set,
-    fields = fields, opt = opt, rules = rules, labels = labels
+    fields = fields, opt = opt, rules = rules, topic = topic, labels = labels
   )
 }
 
@@ -631,6 +633,7 @@
 #' @noRd
 .pipsa_wiz_goals <- local({
   g <- .pipsa_wiz_goal
+  one_sample <- c("mean", "variance", "proportion", "poisson")
   inference <- function(test) {
     lapply(names(.pipsa_wiz_params), function(nm) {
       pr <- .pipsa_wiz_params[[nm]]
@@ -647,22 +650,27 @@
           if (test) c("null_value", "alpha|conf") else "conf|alpha"
         ),
         opt = c(pr$opt, if (test) "exact_binomial"),
-        rules = c(pr$rules, if (test) "alt")
+        rules = c(pr$rules, if (test) "alt"),
+        topic = paste0(
+          "ch6_", if (test) "ht" else "ci", "_",
+          if (nm %in% one_sample) "1sample" else "2sample"
+        )
       )
     })
   }
   bounds <- c("a", "b")
   incl <- c("include_a", "include_b")
-  cont <- function(ask, label, fields, opt = "breaks") {
+  cont <- function(ask, label, fields, opt = "breaks",
+                   topic = "ch5_cont_pdf_cdf") {
     g(5, "continuous", paste0("X given by f(x) or F(x): ", label),
-      ask = ask, fields = fields, opt = opt
+      ask = ask, fields = fields, opt = opt, topic = topic
     )
   }
-  disc <- function(...) g(5, "discrete", ...)
+  disc <- function(..., topic = "ch5_disc_model") g(5, "discrete", ..., topic = topic)
   power <- function(ask, label, fields) {
     g(6, "power", paste("Power / type II error of a test:", label),
       ask = ask, fields = c("null_value", "alt_value", "n", fields, "alpha"),
-      rules = "alt",
+      rules = "alt", topic = "ch6_power",
       labels = c(null_value = "Value under H0 (mu0 or p0)")
     )
   }
@@ -671,24 +679,26 @@
     list(
       # Chapter 4
       g(4, "counting", "How many ways: arrangements, orderings or groups",
-        fields = c("n", "k"), rules = c("order", "repetition")
+        fields = c("n", "k"), rules = c("order", "repetition"),
+        topic = "ch4_counting"
       ),
       g(4, "counting",
         "Orderings of ALL n elements when some are equal (anagrams: MISSISSIPPI)",
-        fields = c("n", "reps")
+        fields = c("n", "reps"), topic = "ch4_counting"
       ),
       g(4, "hypergeometric",
         "A probability drawing WITHOUT replacement (e.g. 3 defective out of 20)",
-        fields = c("N", "K", "n", "k")
+        fields = c("N", "K", "n", "k"), topic = "ch4_hypergeom"
       ),
       g(4, "urn", "Two draws in a row from an urn (with or without replacement)",
-        fields = c("fav", "other"), rules = "replace"
+        fields = c("fav", "other"), rules = "replace", topic = "ch4_urn_draws"
       ),
       g(4, "urn", "A ball is moved from urn A to urn B, then one is drawn from B",
-        fields = c("a_fav", "a_other", "b_fav", "b_other")
+        fields = c("a_fav", "a_other", "b_fav", "b_other"),
+        topic = "ch4_urn_draws"
       ),
       g(4, "events", "Two events: P(A or B), P(A | B), are they independent?",
-        fields = c("pA", "pB", "pAB")
+        fields = c("pA", "pB", "pAB"), topic = "ch4_events2"
       ),
       g(4, "events",
         "Two events from other data: P(A or B), P(B | A), a two-stage tree...",
@@ -696,11 +706,11 @@
           "pA",
           "pB+pAB+p_union+pA_given_B+pB_given_A+pB_given_notA+p_only_A+p_only_B"
         ),
-        rules = c("indep", "incomp")
+        rules = c("indep", "incomp"), topic = "ch4_events2"
       ),
       g(4, "events3", "Three events A, B, C: union, none, exactly one...",
         fields = c("pA", "pB", "pC", "pAB", "pAC", "pBC", "pABC"),
-        opt = "total", rules = "indep",
+        opt = "total", rules = "indep", topic = "ch4_events3",
         labels = c(
           pA = "P(A), or how many are in A (then give total)",
           pB = "P(B), or how many are in B",
@@ -709,30 +719,33 @@
       ),
       g(4, "table",
         "A two-way table: joint, marginal and conditional probabilities",
-        fields = c("tab", "row", "col")
+        fields = c("tab", "row", "col"), topic = "ch4_table"
       ),
       g(4, "bayes", "Several causes A_i: total P(D), or P(A_i | D) (Bayes)",
-        fields = c("priors", "conds"), opt = "names"
+        fields = c("priors", "conds"), opt = "names", topic = "ch4_bayes"
       ),
       g(4, "bayes", "Diagnostic test: P(ill | positive), predictive values",
-        fields = c("prevalence", "sensitivity", "specificity")
+        fields = c("prevalence", "sensitivity", "specificity"),
+        topic = "ch4_diagnostic"
       ),
       g(4, "bayes", "P(D) is known and one P(D | A_k) is missing",
-        fields = c("known_priors", "known_conds", "missing_prior", "total_p")
+        fields = c("known_priors", "known_conds", "missing_prior", "total_p"),
+        topic = "ch4_bayes"
       ),
       g(4, "bayes",
         "Several sources, n trials from ONE of them: P(source | what was seen)",
         fields = c("priors", "rates", "n", "k_min|k_max"), opt = "names",
+        topic = "ch4_bayes_binom",
         labels = c(n = "Number of trials n (all from the same source)")
       ),
       g(4, "reliability",
         "Independent components: P(the system works) in series, parallel, k of n",
-        fields = c("p", "k"),
+        fields = c("p", "k"), topic = "ch4_reliability",
         labels = c(k = "k, for \"exactly / at least / at most k work\" (optional)")
       ),
       g(4, "reliability",
         "The fewest trials (or components) to reach a target probability",
-        fields = c("p", "target", "k"),
+        fields = c("p", "target", "k"), topic = "ch4_reliability",
         labels = c(
           p = "Probability of success in ONE trial",
           k = "Successes needed: at least k (blank: 1)"
@@ -766,19 +779,22 @@
       ),
       disc("X given by a table of values and their probabilities",
         set = list(model = "table"), fields = c("x", "p", bounds),
-        opt = incl, rules = incl
+        opt = incl, rules = incl, topic = "ch5_disc_table"
       ),
       disc("X given by a table with an unknown constant k (find k first)",
         ask = "find_k", fields = c("x", "const", "coef"),
+        topic = "ch5_disc_find_k",
         labels = c(coef = "Coefficient of k in each P(X = x), as c(...)")
       ),
       disc("Approximate a binomial probability (n large)",
         ask = "approx", set = list(model = "binomial"),
-        fields = c("n", "p", bounds), opt = incl, rules = incl
+        fields = c("n", "p", bounds), opt = incl, rules = incl,
+        topic = "ch5_disc_approx"
       ),
       disc("Approximate a Poisson probability (lambda large)",
         ask = "approx", set = list(model = "poisson"),
-        fields = c("lambda", bounds), opt = incl, rules = incl
+        fields = c("lambda", bounds), opt = incl, rules = incl,
+        topic = "ch5_disc_approx"
       ),
       cont("prob", "P(a <= X <= b)", c(fx, bounds)),
       cont("cond_prob", "a conditional probability P(A | B)",
@@ -791,7 +807,7 @@
       ),
       cont("find_2k", "two constants k1, k2 in f(x) = k1 g1(x) + k2 g2(x)",
         c("g1", "g2", "lower", "upper", "cond_type", "cond_val"),
-        opt = c("c1", "d1", "c2", "d2", "breaks")
+        opt = c("c1", "d1", "c2", "d2", "breaks"), topic = "ch5_cont_2k"
       ),
       cont("find_c", "the c with P(a <= X <= c) equal to a given probability",
         c(fx, "a", "target_prob")
@@ -801,62 +817,68 @@
       cont("support", "an unknown end k of the support", c("pdf|cdf", "lower")),
       g(5, "cont_model", "Continuous uniform U(a, b): any value in [a, b] equally likely",
         ask = "uniform", fields = c("a", "b", "lo|hi", "q"),
+        topic = "ch5_cont_unif_exp",
         labels = c(a = "Smallest value a", b = "Largest value b")
       ),
       g(5, "cont_model", "Exponential: waiting time until an event (rate or mean)",
-        ask = "exponential", fields = c("rate|mean", "lo|hi", "q")
+        ask = "exponential", fields = c("rate|mean", "lo|hi", "q"),
+        topic = "ch5_cont_unif_exp"
       ),
       g(5, "normal", "Normal: P(a <= X <= b)",
-        fields = c("mu", "sigma|sigma_sq", bounds)
+        fields = c("mu", "sigma|sigma_sq", bounds), topic = "ch5_normal_prob"
       ),
       g(5, "normal", "Normal: the value x with a given probability (quantile)",
-        fields = c("mu", "sigma|sigma_sq", "p")
+        fields = c("mu", "sigma|sigma_sq", "p"), topic = "ch5_normal_prob"
       ),
       g(5, "normal", "Normal: find sigma from the probability of an interval around mu",
-        fields = c("mu", bounds, "central_prob")
+        fields = c("mu", bounds, "central_prob"), topic = "ch5_normal_params"
       ),
       g(5, "normal", "Normal: find mu and sigma from two known probabilities",
-        fields = c("x1", "p1", "x2", "p2")
+        fields = c("x1", "p1", "x2", "p2"), topic = "ch5_normal_params"
       ),
       g(5, "normal",
         "Normal: cut-offs leaving out the bottom / top share (admitted band)",
         ask = "cutoff", fields = c("mu", "sigma|sigma_sq", "bottom|top"),
-        opt = c("value", "N")
+        opt = c("value", "N"), topic = "ch5_normal_cutoff"
       ),
       g(5, "linear", "Y = aX + b: mean and variance (and a probability if X is Normal)",
         fields = c("a", "b", "mean_x", "var_x", "normal_a|normal_b"),
+        topic = "ch5_linear_rv",
         labels = c(a = "a in Y = aX + b", b = "b in Y = aX + b")
       ),
       g(5, "linear", "A combination c1 X1 + c2 X2 + ... (+ b) of independent variables",
         fields = c("coef", "means", "vars", "b", "normal_a|normal_b"),
+        topic = "ch5_linear_rv",
         labels = c(
           coef = "Coefficients c_i, as c(...)",
           b = "Constant b added (blank: 0)"
         )
       ),
       g(5, "clt", "SUM of n independent variables (Central Limit Theorem)",
-        set = list(mode = "sum"), fields = c("mu", "sigma|sigma_sq", "n", bounds)
+        set = list(mode = "sum"), fields = c("mu", "sigma|sigma_sq", "n", bounds),
+        topic = "ch5_clt"
       ),
       g(5, "clt", "MEAN of n independent variables (Central Limit Theorem)",
-        set = list(mode = "mean"), fields = c("mu", "sigma|sigma_sq", "n", bounds)
+        set = list(mode = "mean"), fields = c("mu", "sigma|sigma_sq", "n", bounds),
+        topic = "ch5_clt"
       ),
       # Chapter 6
       g(6, "estimate", "Point estimates from a sample (mean, quasi-variance, proportion)",
-        fields = "x", opt = c("ni", "prop_cond")
+        fields = "x", opt = c("ni", "prop_cond"), topic = "ch6_estimators"
       ),
       g(6, "estimate", "Compare estimators T = w1 X1 + ... (unbiased? more efficient?)",
-        ask = "compare", fields = c("T1", "T2", "T3")
+        ask = "compare", fields = c("T1", "T2", "T3"), topic = "ch6_estimators"
       ),
       g(6, "sampling", "Probability that the sample mean xbar is between two values",
         ask = "mean", fields = c("mu", "n", "sigma|sigma_sq|s|s_sq", bounds),
-        opt = c("N", "s_biased")
+        opt = c("N", "s_biased"), topic = "ch6_sampling"
       ),
       g(6, "sampling", "Probability that the sample variance S^2 is between two values",
         ask = "variance", fields = c("sigma_sq|sigma", "n", "s2_low", "s2_high"),
-        opt = "s_biased"
+        opt = "s_biased", topic = "ch6_sampling"
       ),
       g(6, "sampling", "Probability that the sample proportion p_hat is between two values",
-        ask = "proportion", fields = c("p", "n", bounds),
+        ask = "proportion", fields = c("p", "n", bounds), topic = "ch6_sampling",
         labels = c(
           p = "Population proportion p",
           a = "Left end a of the interval for p_hat",
@@ -865,11 +887,11 @@
       ),
       g(6, "sample_size", "Sample size to estimate a MEAN with a given error E",
         ask = "mean", fields = c("E", "sigma|sigma_sq", "conf|alpha"),
-        opt = c("N", "current_n")
+        opt = c("N", "current_n"), topic = "ch6_sample_size"
       ),
       g(6, "sample_size", "Sample size to estimate a PROPORTION with a given error E",
         ask = "proportion", fields = c("E", "p", "conf|alpha"),
-        opt = c("N", "current_n")
+        opt = c("N", "current_n"), topic = "ch6_sample_size"
       )
     ),
     inference(FALSE),
@@ -879,11 +901,13 @@
       power("proportion", "a proportion (Normal approximation)", character()),
       power("binom", "exact binomial, reject H0 when X >= k (or <= k)", "k_crit"),
       g(6, "chisq", "Chi-square: are two variables independent? (contingency table)",
-        ask = "independence", fields = c("tab", "alpha|conf")
+        ask = "independence", fields = c("tab", "alpha|conf"),
+        topic = "ch6_chisq_indep"
       ),
       g(6, "chisq", "Chi-square: do the data fit a distribution? (goodness of fit)",
         ask = "gof", fields = c("observed", "probs|expected|dist", "alpha|conf"),
-        opt = c("values", "breaks", "params", "m", "binomial_size", "merge_rule")
+        opt = c("values", "breaks", "params", "m", "binomial_size", "merge_rule"),
+        topic = "ch6_chisq_gof"
       )
     )
   )
@@ -2621,15 +2645,26 @@
 #' @param options Character vector of labels, optionally named by key.
 #' @param dont_know Label of option 0 (also a blank line), or `NULL` if the
 #'   question must be answered.
+#' @param preview Function of an option's index, run for `?N` (e.g. its exam
+#'   briefing), or `NULL`.
 #' @return The index picked, 0 for "I don't know".
 #' @noRd
-.pipsa_wiz_choose <- function(question, options, dont_know = NULL) {
+.pipsa_wiz_choose <- function(question, options, dont_know = NULL,
+                              preview = NULL) {
   cat("\n", question, "\n", sep = "")
   if (!is.null(dont_know)) cat(sprintf("  %2d: %s\n", 0L, dont_know))
   cat(sprintf("  %2d: %s\n", seq_along(options), options), sep = "")
+  if (!is.null(preview)) cat("  (?N: the exam guide of option N, e.g. ?2)\n")
   keys <- names(options)
   repeat {
     ans <- trimws(.pipsa_wiz_read("> "))
+    if (!is.null(preview) && grepl("^\\?\\s*[0-9]+$", ans)) {
+      i <- as.integer(sub("^\\?\\s*", "", ans))
+      if (i >= 1 && i <= length(options)) {
+        preview(i)
+        next
+      }
+    }
     if (!is.null(dont_know) && ans %in% c("", "0")) return(0L)
     i <- suppressWarnings(as.integer(ans))
     if (!is.na(i) && i >= 1 && i <= length(options)) return(i)
@@ -2663,13 +2698,25 @@
 #' The values are evaluated in `env` (so `x = datos` works) and the typed
 #' expressions are kept, so the printed call shows `datos`.
 #'
+#' `?` shows exam examples of the value asked, `??` the exam briefing of the
+#' exercise (`topic`).
+#'
 #' @param name The name of an unnamed value, or `NULL` if names are required.
+#' @param topic Id of the exercise's briefing in `.pipsa_wiz_topics`, or `NULL`.
 #' @return `list(d = values, ex = expressions)`, both empty for a blank line.
 #' @noRd
-.pipsa_wiz_value <- function(prompt, name, env) {
+.pipsa_wiz_value <- function(prompt, name, env, topic = NULL) {
   repeat {
     line <- trimws(.pipsa_wiz_read(prompt))
     if (!nzchar(line)) return(list(d = list(), ex = list()))
+    if (line == "??" || (line == "?" && is.null(name))) {
+      if (!is.null(topic)) .pipsa_wiz_briefing(topic)
+      next
+    }
+    if (line == "?") {
+      .pipsa_wiz_value_help(name)
+      next
+    }
     out <- tryCatch(
       {
         args <- as.list(str2lang(paste0("list(", line, "\n)")))[-1]
@@ -2736,6 +2783,17 @@
   x2 = c("xbar2", "mean2", "n2", "s2", "s2_sq")
 )
 
+#' Print the goal picked and the start of its exam briefing (when to use it
+#' and the traps)
+#' @noRd
+.pipsa_wiz_show_goal <- function(goal) {
+  cat("\n", goal$label, "\n", sep = "")
+  e <- .pipsa_wiz_topics[[goal$topic]]
+  if (is.null(e)) return(invisible())
+  cat("  Use it when: ", e$use_when, "\n", sep = "")
+  cat("  Not this if: ", e$not_when, "\n", sep = "")
+}
+
 #' The step-by-step wizard: start from what the student knows
 #'
 #' @param exercise Type already known, or `NULL`.
@@ -2747,7 +2805,8 @@
                                    env = parent.frame()) {
   cat(
     "\n[Wizard] Answer what you know: 0 or a blank line = \"I don't know\" / skip.",
-    "\n         Type values as in R: 5, 1/3, c(2, 4), datos, my_f, \"poisson\"...\n",
+    "\n         Type values as in R: 5, 1/3, c(2, 4), datos, my_f, \"poisson\"...",
+    "\n         ? at a value: exam examples of it; ??: the exam guide.\n",
     sep = ""
   )
   # ---- 1. Chapter (or the type, if already given) ----
@@ -2781,6 +2840,10 @@
     d[names(v$d)] <<- v$d
     ex[names(v$ex)] <<- v$ex
   }
+  value <- function(nm) {
+    .pipsa_wiz_value(paste0(label(nm), ": "), nm, env, goal$topic)
+  }
+  guide <- function(gl) function(i) .pipsa_wiz_briefing(gl[[i]]$topic)
   label <- function(nm) {
     if (nm %in% names(goal$labels)) {
       return(paste0(goal$labels[[nm]], " [", nm, "]"))
@@ -2797,11 +2860,13 @@
     .pipsa_wiz_choose(
       "What does the statement ask?",
       vapply(goals, `[[`, "", "label"),
-      dont_know = "I don't know: start from the data it gives"
+      dont_know = "I don't know: start from the data it gives",
+      preview = guide(goals)
     )
   }
   if (i > 0) {
     goal <- goals[[i]]
+    .pipsa_wiz_show_goal(goal)
   } else {
     cat_names <- character()
     cat_labels <- character()
@@ -2823,18 +2888,21 @@
       i <- .pipsa_wiz_choose(
         "These fit your data best (best first). Which one is it?",
         vapply(goals[top], `[[`, "", "label"),
-        dont_know = "None of these: show all"
+        dont_know = "None of these: show all",
+        preview = guide(goals[top])
       )
       if (i > 0) goal <- goals[[top[i]]]
     }
     if (is.null(goal)) {
       goal <- goals[[.pipsa_wiz_choose(
         "Then pick what is closest to the question:",
-        vapply(goals, `[[`, "", "label")
+        vapply(goals, `[[`, "", "label"),
+        preview = guide(goals)
       )]]
     }
+    .pipsa_wiz_show_goal(goal)
     for (nm in ticked) {
-      put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+      put(value(nm))
       asked <- c(asked, nm)
     }
   }
@@ -2872,7 +2940,7 @@
       nm <- alts[j]
     }
     if (!is.null(.pipsa_wiz_rules[[nm]])) return(ask_rule(nm))
-    put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+    put(value(nm))
   }
   # "a+b+c": any of them, the student ticks the ones the statement gives
   ask_some <- function(alts) {
@@ -2883,7 +2951,7 @@
       "Which of these does the statement give? (tick all of them)",
       vapply(alts, label, "")
     )
-    for (nm in alts[picked]) put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+    for (nm in alts[picked]) put(value(nm))
   }
   ask_rule <- function(nm) {
     rule <- .pipsa_wiz_rules[[nm]]
@@ -2904,7 +2972,6 @@
   }
 
   # ---- 3. The data of the goal, then its rule questions ----
-  cat("\n", goal$label, "\n", sep = "")
   for (fd in goal$fields) {
     if (grepl("+", fd, fixed = TRUE)) {
       ask_some(strsplit(fd, "+", fixed = TRUE)[[1]])
@@ -2937,7 +3004,7 @@
     sep = ""
   )
   repeat {
-    v <- .pipsa_wiz_value("> ", NULL, env)
+    v <- .pipsa_wiz_value("> ", NULL, env, goal$topic)
     if (!length(v$d)) break
     put(v)
   }
@@ -3075,9 +3142,9 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
 # What a student needs besides the function: when to use each exercise, the
 # traps (NOT THIS ONE IF), exam examples, the procedure by hand and Spanish
 # keywords; plus exam examples of each value. pipsa_wizard() shows them as you
-# go ("?" at a value prompt, "??" for the whole guide) and searches them with
-# words from the statement; pipsa_exam_examples() looks them up. The guide
-# only informs: the decisions stay in the deciders above.
+# go (each goal has a topic; "?" at a value prompt, "??" for the whole guide)
+# and pipsa_exam_examples() looks them up. The guide only informs: the
+# decisions stay in the deciders above.
 
 #' Exam examples of each value: how a statement phrases it
 #' @noRd
@@ -4586,8 +4653,8 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
     cat("   ", step, "\n", sep = "")
   }
   cat("========================================================================\n")
-  cat(" Examples of one value: pipsa_exam_examples(\"<name>\"), e.g. \"E\".\n")
-  cat(" The function for your exercise: pipsa_wizard().\n\n")
+  cat(" In pipsa_wizard(), type ? at a value prompt for exam examples of that\n")
+  cat(" value (here: pipsa_exam_examples(\"<name>\"), e.g. \"E\").\n\n")
 }
 
 #' Print the exam examples of one value
