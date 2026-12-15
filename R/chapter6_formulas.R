@@ -1565,7 +1565,7 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if (dist %in% c("poisson", "binomial") &&
       (is.null(values) || length(values) != k || any(values < 0) ||
         any(values != round(values)) || any(diff(values) != 1))) {
-      stop(dist, " requires k consecutive non-negative integer values (e.g. 0:6)")
+      stop(dist, " needs k consecutive non-negative integer values, e.g. 0:6")
     }
     if (dist == "binomial" && !is.null(binomial_size) && binomial_size < max(values)) {
       stop("binomial_size must be >= max(values)")
