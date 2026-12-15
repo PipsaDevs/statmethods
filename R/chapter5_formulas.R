@@ -1645,7 +1645,7 @@ pipsa_linear_rv <- function(a = 1, b = 0, mean_x = NULL, var_x = NULL,
 #' @param c1,d1 Bounds (or evaluation points for `"ratio"`) of the condition.
 #' @param c2,d2 Conditioning interval bounds for `"cond_prob"`.
 #' @param breaks Optional breakpoints for numerical integration.
-#' @return List with `k1`, `k2`, `pdf` (the solved density function), and `stats`.
+#' @return List with `k1`, `k2` and `pdf` (the solved density function).
 #' @examples
 #' # f(x) = a + b*x on [0, 1] with f(1) = 2 * f(0)
 #' pipsa_cont_find_2k(function(x) 1, function(x) x, 0, 1,
