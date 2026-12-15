@@ -32,6 +32,7 @@ Este artefacto contiene:
 - Paquete compilado en .zip y .tar.gz
 - documentation.html, la página estática que contiene la documentación de todas las funciones
 - load_all_fallback.R, un script de emergencia por si no puedes instalar el paquete en RStudio
+- statmethods_ch1-3.R y statmethods_ch4-6.R, todo el código de los temas 1 a 3 y 4 a 6 en un solo archivo cada uno, listo para copiar y pegar: funciona sin el paquete y sin ningún otro archivo
 
 ### Antes del examen
 Comprobaciones iniciales:
@@ -45,6 +46,7 @@ Pasos a seguir:
 ### En el examen
 - A través de Tools/Install new packages..., selecciona el .zip o el .tar.gz que hay en el pendrive
 - Si no se instala, ejecuta el script load_all_fallback.R
+- Si hay que entregar el código copiado en lugar de usar el paquete, abre statmethods_ch1-3.R o statmethods_ch4-6.R, pega el archivo entero en un script nuevo y ejecútalo (pegarlo en la consola es muy lento)
 - Haz uso de todas las funciones que quieras
 - IMPORTANTE: Antes de acabar el examen, usa la función bundle() por cada función de la librería que uses en la consola para generar código que no dependa de otras cosas del paquete
 - Elimina las lineas que contengan `library(statmethods)`
