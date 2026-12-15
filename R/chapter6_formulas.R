@@ -1814,6 +1814,13 @@ pipsa_compare_estimators <- function(...) {
 #' (`1 - beta`) for a test of a mean (known `sigma`), a normal proportion test,
 #' or an exact binomial test.
 #'
+#' @section Theory & Exam Note:
+#' For `type = "proportion"` the rejection region uses the SE under H0,
+#' sqrt(p0 * (1 - p0) / n), and beta uses sqrt(p1 * (1 - p1) / n) under H1:
+#' the usual way to compute power, since p_hat is not known before sampling.
+#' `pipsa_ht()` puts p_hat in the SE instead (UMA convention), so its region
+#' for an observed sample can differ slightly from `$critical` here.
+#'
 #' @param type One of `"mean"`, `"proportion"`, or `"binom"`.
 #' @param null_value Value under H0 (`mu0` or `p0`).
 #' @param alt_value True value under H1 (`mu1` or `p1`).
