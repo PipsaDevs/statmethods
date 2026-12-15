@@ -562,6 +562,8 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
 #'
 #' @section Theory & Exam Note:
 #' p_hat +- z_(alpha/2) * sqrt(p_hat * (1 - p_hat) / n).
+#' Finite population of size N (without replacement): multiply the standard
+#' error by sqrt((N - n) / (N - 1)), as for the mean.
 #'
 #' @param alpha Significance level in (0, 1) (default 0.05). Ignored if `conf`
 #'   is given.
@@ -570,16 +572,21 @@ pipsa_ci_variance <- function(alpha = 0.05, x = NULL, ni = NULL,
 #' @param successes Number of successes in the sample (alternative to `p_hat`).
 #' @param conf Optional confidence level in (0, 1) (alternative to `alpha = 1 -
 #'   conf`).
+#' @param N Population size (for finite population correction, default `Inf`).
 #' @return List($p_hat, $se, $crit, $margin, $ci).
 #' @examples
 #' pipsa_ci_proportion(alpha = 0.05, n = 500, p_hat = 0.43)
 #' pipsa_ci_proportion(conf = 0.95, n = 150, successes = 27)
+#' pipsa_ci_proportion(conf = 0.95, n = 150, successes = 27, N = 1000)
 #' @export
 pipsa_ci_proportion <- function(alpha = 0.05, n, p_hat = NULL,
-                                successes = NULL, conf = NULL) {
+                                successes = NULL, conf = NULL, N = Inf) {
   # ---- [1. GUARDS & INPUTS] ----
   alpha <- .pipsa_alpha(alpha, conf)
   if (missing(n) || is.null(n) || n < 1) stop("n must be >= 1")
+  if (is.finite(N) && n > N) {
+    stop("Sample size n cannot exceed finite population N")
+  }
   if (is.null(p_hat) && is.null(successes)) stop("Provide either p_hat or successes")
   if (is.null(p_hat)) {
     if (successes < 0 || successes > n) stop("successes must be in [0, n]")
@@ -588,7 +595,8 @@ pipsa_ci_proportion <- function(alpha = 0.05, n, p_hat = NULL,
   if (p_hat < 0 || p_hat > 1) stop("p_hat must be in [0, 1]")
 
   # ---- [2. CORE MATH] ----
-  se <- sqrt(p_hat * (1 - p_hat) / n)
+  fpc <- if (is.finite(N)) sqrt((N - n) / (N - 1)) else 1
+  se <- sqrt(p_hat * (1 - p_hat) / n) * fpc
   crit <- qnorm(1 - alpha / 2)
   margin <- crit * se
   ci <- c(lower = p_hat - margin, upper = p_hat + margin)
@@ -1016,6 +1024,8 @@ pipsa_ci_diff_proportions <- function(alpha = 0.05, n1, n2,
 #'   Binomial B(n, p0) test instead of the Normal approximation (recommended for
 #'   n <= 30).
 #' @param N Population size (for finite population correction, default `Inf`).
+#'   Used by `type = "mean"` and by the z test of `type = "proportion"`;
+#'   any other test warns and ignores it.
 #' @param round_welch_df Logical; round the Welch degrees of freedom to the
 #'   nearest integer (default `FALSE`).
 #' @param xbar1 Sample mean of sample 1, as in `pipsa_ci_diff_means()`.
@@ -1176,6 +1186,15 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
   }
   if (is.null(n1) || n1 < 1) stop("n1 (or x / x1) must be provided with n1 >= 1")
   if (is.finite(N) && n1 > N) stop("n1 cannot exceed finite population N")
+  if (is.finite(N) && !(type %in% c("mean", "proportion"))) {
+    warning("N is only used for type = 'mean' or 'proportion'; ignored here")
+  }
+  if (is.finite(N) && type == "proportion" && exact_binomial) {
+    warning(
+      "exact_binomial = TRUE uses B(n, p0), with no finite population ",
+      "correction; N is ignored"
+    )
+  }
 
   if (type == "mean") {
     if (is.null(mean1)) stop("Provide mean1 (xbar) or raw x")
@@ -1296,7 +1315,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
     ci_obj <- skew_ci(df * s1_sq, qf_c)
     name <- paste0("Variance (chi-square, df = ", df, ")")
   } else if (type == "proportion") {
-    ci_obj <- sym_ci(p1, sqrt(p1 * (1 - p1) / n1), qnorm)
+    fpc <- if (is.finite(N)) sqrt((N - n1) / (N - 1)) else 1
+    ci_obj <- sym_ci(p1, sqrt(p1 * (1 - p1) / n1) * fpc, qnorm)
     if (exact_binomial) {
       k_obs <- if (!is.null(succ1)) succ1 else round(p1 * n1)
       stat <- k_obs
@@ -1322,8 +1342,8 @@ pipsa_ht <- function(type, alpha = 0.05, alt = "!=", null_value = NULL,
       ev <- list(crit = crit, pval = pval, reject = pval <= alpha, region = reg)
       name <- paste0("Exact Binomial B(", n1, ", ", null_value, ")")
     } else {
-      se <- sqrt(p1 * (1 - p1) / n1)
-      if (se == 0) se <- sqrt(null_value * (1 - null_value) / n1)
+      se <- sqrt(p1 * (1 - p1) / n1) * fpc
+      if (se == 0) se <- sqrt(null_value * (1 - null_value) / n1) * fpc
       stat <- (p1 - null_value) / se
       ev <- decide(stat, qnorm, pnorm, symmetric = TRUE)
       name <- "Proportion (z, UMA denominator)"

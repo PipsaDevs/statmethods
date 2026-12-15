@@ -70,7 +70,7 @@
   pipsa_ci_variance = c(
     "alpha", "x", "ni", "s", "s_sq", "s2", "n", "s_biased", "conf"
   ),
-  pipsa_ci_proportion = c("alpha", "n", "p_hat", "successes", "conf"),
+  pipsa_ci_proportion = c("alpha", "n", "p_hat", "successes", "conf", "N"),
   pipsa_ci_poisson = c("alpha", "x", "ni", "lambda_hat", "n", "conf"),
   pipsa_ci_diff_means = c(
     "alpha", "x1", "x2", "ni1", "ni2", "xbar1", "xbar2", "n1", "n2",
@@ -603,7 +603,7 @@
     fields = c("x|s|s_sq", "n"), opt = c("ni", "s2", "s_biased")
   ),
   proportion = list(
-    lab = "a proportion p", fields = c("n", "p_hat|successes")
+    lab = "a proportion p", fields = c("n", "p_hat|successes"), opt = "N"
   ),
   poisson = list(
     lab = "a Poisson mean lambda", fields = c("x|lambda_hat", "n"), opt = "ni"
@@ -2321,6 +2321,9 @@
       }
     } else if (!is.na(n) && n <= 30) {
       also <- c(also, paste0("n = ", n, " is small for the Normal approximation"))
+    }
+    if (is.numeric(d[["N"]]) && is.finite(d[["N"]])) {
+      why <- c(why, "Finite population N: SE times sqrt((N - n) / (N - 1))")
     }
     if (!has("x") || !test) {
       need <- c(need, .pipsa_wiz_missing(d, c("n", "p_hat|successes")))
