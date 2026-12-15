@@ -8,6 +8,8 @@
 # Start with pipsa_wizard() to see every exercise type and what it needs.
 # The rules here copy the ones the chapter functions apply (z or t, pooled or
 # Welch, approximations...). If one of those changes, change it here too.
+# At the end, the exam guide: a briefing per kind of exercise and examples of
+# each value, shown as you answer and looked up with pipsa_exam_examples().
 # ==============================================================================
 
 ### WIZARD HELPERS (used by pipsa_wizard(); paste them too)
@@ -3132,13 +3134,28 @@
 #' recommendation as a one-line `pipsa_wizard(...)` call. `pipsa_wizard("ci")`
 #' starts it already knowing the type.
 #'
+#' **Exam guide.** Once you pick what the statement asks, it tells you when
+#' to use that exercise and its traps. Type `?` at a value prompt for exam
+#' examples of that value, `??` for the whole briefing (examples and the
+#' procedure by hand) and `?N` in a list to see option N's briefing first.
+#' [pipsa_exam_examples()] looks the same guide up.
+#'
+#' **Words from the statement.** Instead of a number, type words from the
+#' statement (English or Spanish: `contraste varianza`, `seguro siniestros`)
+#' and pick from what matches, or start with `pipsa_wizard("contraste
+#' media")`. In one line, `pipsa_wizard("contraste varianza", x = datos,
+#' null_value = 4)` uses the words only if they point to one exercise type
+#' (the data counts too) and prints how it read them.
+#'
 #' **In one line.** Give the type and the data. Outside an interactive
 #' session, `pipsa_wizard()` with no arguments lists the exercise types and
 #' the data each one takes:
-#' - Chapter 4: `"counting"`, `"hypergeometric"`, `"events"`, `"bayes"`.
-#' - Chapter 5: `"discrete"`, `"continuous"`, `"normal"`, `"clt"`.
+#' - Chapter 4: `"counting"`, `"hypergeometric"`, `"events"`, `"events3"`,
+#'   `"bayes"`, `"urn"`, `"reliability"`, `"table"`.
+#' - Chapter 5: `"discrete"`, `"continuous"`, `"cont_model"`, `"normal"`,
+#'   `"linear"`, `"clt"`.
 #' - Chapter 6: `"estimate"`, `"sampling"`, `"sample_size"`, `"ci"`, `"ht"`,
-#'   `"chisq"`.
+#'   `"power"`, `"chisq"`.
 #'
 #' Name the data as in the functions it recommends (`xbar`, `n`, `s`,
 #' `sigma_sq`, `p_hat`, `successes`, `x1`, `x2`, `tab`, ...). Pass vectors and
@@ -3149,14 +3166,15 @@
 #' "Need" lists the data still missing; in the call they appear as `?`.
 #' This file depends on no other file: paste it alone to use it in the exam.
 #'
-#' @param exercise Kind of exercise (prefixes work, e.g. `"hyper"`), or
-#'   nothing to list them all.
+#' @param exercise Kind of exercise (prefixes work, e.g. `"hyper"`), words
+#'   from the statement to search, or nothing to list them all.
 #' @param ... The data of the statement, every one with its name.
 #' @param ask What is asked, when the data alone can't decide: the parameter
 #'   for `"ci"` / `"ht"` (`"mean"`, `"variance"`, `"proportion"`,
 #'   `"poisson"`, `"diff_means"`, `"ratio_var"`, `"diff_prop"`), `"prob"` or
 #'   `"approx"` for `"discrete"`, `"prob"`, `"quantile"`, ... for
-#'   `"continuous"`, `"mean"` or `"variance"` for `"sampling"`, ...
+#'   `"continuous"`, `"mean"`, `"variance"` or `"proportion"` for
+#'   `"sampling"`, `"mean"`, `"proportion"` or `"binom"` for `"power"`, ...
 #' @return Invisibly, a list with `$fn` (function name), `$call` (the line(s)
 #'   to paste), `$why`, `$also` and `$need`; with no `exercise`, the names of
 #'   the exercise types.
@@ -3170,6 +3188,8 @@
 #' pipsa_wizard("normal", x1 = 60, p1 = 0.1, x2 = 80, p2 = 0.9)
 #' f <- function(x) x / 2
 #' pipsa_wizard("continuous", pdf = f, lower = 0, upper = 2, p = 0.5)
+#' pipsa_wizard("power", null_value = 0.2, alt_value = 0.5, n = 10, k_crit = 5, ask = "binom")
+#' pipsa_wizard("contraste varianza", x = datos, null_value = 0.1)
 #' @export
 pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
