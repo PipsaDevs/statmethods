@@ -360,6 +360,23 @@ pipsa_events_solve <- function(pA = NA, pB = NA, pAB = NA, p_union = NA,
   if (!ok(pA) || !ok(pB) || !ok(pAB)) {
     stop("Not enough information to determine P(A), P(B) and P(A and B)")
   }
+  # Any extra data given must agree with the solution (catches typos)
+  implied <- c(
+    p_union = pA + pB - pAB, p_only_A = pA - pAB, p_only_B = pB - pAB,
+    pA_given_B = if (pB > 0) pAB / pB else NA,
+    pB_given_A = if (pA > 0) pAB / pA else NA
+  )
+  given <- c(
+    p_union = p_union, p_only_A = p_only_A, p_only_B = p_only_B,
+    pA_given_B = pA_given_B, pB_given_A = pB_given_A
+  )
+  off <- !is.na(given) & !is.na(implied) & abs(given - implied) > 1e-9
+  if (any(off)) {
+    stop("Inconsistent data: ", paste(names(given)[off], collapse = ", "),
+      " does not match P(A) = ", pA, ", P(B) = ", pB, ", P(A and B) = ", pAB,
+      call. = FALSE
+    )
+  }
   base <- pipsa_events(pA, pB, pAB)
   p_notA <- 1 - pA
   p_notB <- 1 - pB
