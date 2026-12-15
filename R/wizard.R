@@ -416,8 +416,8 @@
     g1 = "The part multiplied by k1, an R function",
     g2 = "The part multiplied by k2, an R function",
     cond_val = "Value of the second condition (the mean, probability or ratio given)",
-    c1 = "The condition goes from c1 (\"ratio\": f(c1) on top)",
-    d1 = "The condition goes to d1 (\"ratio\": f(d1) below)",
+    c1 = "The condition goes from c1 (\"ratio\": f(d1) = cond_val * f(c1))",
+    d1 = "The condition goes to d1 (\"ratio\": f(d1) = cond_val * f(c1))",
     c2 = "Conditioning interval from c2 (conditional probability)",
     d2 = "Conditioning interval to d2",
     rate = "Rate lambda of the exponential (events per unit of time)",
@@ -550,7 +550,7 @@
       "\"mean\"" = "The mean E[X]",
       "\"prob\"" = "A probability P(c1 <= X <= d1)",
       "\"cond_prob\"" = "A conditional probability P(c1 <= X <= d1 | c2 <= X <= d2)",
-      "\"ratio\"" = "A ratio f(c1) / f(d1)"
+      "\"ratio\"" = "A ratio: f(d1) = cond_val * f(c1)"
     )
   )
 )
@@ -1633,7 +1633,7 @@
       ),
       also = c(
         "cond_type: \"mean\" (E[X] = cond_val), \"prob\" (P(c1 <= X <= d1)),",
-        "  \"cond_prob\" (P(c1..d1 | c2..d2)) or \"ratio\" (f(c1) / f(d1))",
+        "  \"cond_prob\" (P(c1..d1 | c2..d2)) or \"ratio\" (f(d1) = cond_val * f(c1))",
         "Then sol$pdf is f(x): use it as pdf = for the other questions"
       ),
       need = .pipsa_wiz_missing(d, c(req, ends))
