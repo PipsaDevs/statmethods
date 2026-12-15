@@ -488,7 +488,7 @@ fallback_code <- '# ============================================================
 # ==============================================================================
 
 # 1. Source all R functions into global memory
-script_files <- list.files("statmethods_source/R", full.names = TRUE, pattern = "\\.R$")
+script_files <- list.files("statmethods_source/R", full.names = TRUE, pattern = "\\\\.R$")
 for (f in script_files) {
   source(f)
 }
@@ -518,7 +518,7 @@ doc <- function(topic) {
     tools::Rd2txt(rd_file)
   } else {
     message("[!] No documentation found for \x27", name, "\x27. Available functions:")
-    avail <- sort(sub("\\.Rd$", "", list.files(man_dir, pattern = "\\.Rd$")))
+    avail <- sort(sub("\\\\.Rd$", "", list.files(man_dir, pattern = "\\\\.Rd$")))
     print(avail)
   }
   invisible(NULL)
