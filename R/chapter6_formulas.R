@@ -1486,17 +1486,20 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 #' @param probs Optional class probabilities p_i under H0 (alternative to
 #'   `expected` or `dist`).
 #' @param dist Optional distribution under H0: `"uniform"`, `"poisson"`,
-#'   `"binomial"` or `"normal"`.
+#'   `"binomial"`, `"normal"` or `"exponential"`.
 #' @param values Class values for `dist = "poisson"` or `"binomial"` (strictly
 #'   increasing, non-negative).
-#' @param breaks Class limits (k + 1 values) for `dist = "normal"`, or for
-#'   `"uniform"` with unequal classes.
+#' @param breaks Class limits (k + 1 values) for `dist = "normal"` or
+#'   `"exponential"`, or for `"uniform"` with unequal classes. The first and
+#'   last classes take the tails.
 #' @param binomial_size Number of trials of the Binomial under H0 (default
 #'   `max(values)`).
 #' @param params Optional named vector or list of known parameters (`lambda`,
-#'   `p`, or `mean` and `sd`; `mu` and `sigma` also work); parameters not given
-#'   are estimated from the sample and counted in `m`. Unnamed or unknown names
-#'   are an error.
+#'   `p`, `mean` and `sd`, or `rate` for the exponential; `mu` and `sigma`
+#'   also work, and `lambda` as the exponential's rate); parameters not given
+#'   are estimated from the sample (the exponential's rate as 1 / the mean of
+#'   the class midpoints) and counted in `m`. Unnamed or unknown names are an
+#'   error.
 #' @param m Total number of parameters estimated from the sample: the m of
 #'   df = k - m - 1, counting those you estimated yourself and passed in
 #'   `params` (e.g. `params = c(lambda = xbar)` with `m = 1`). Default 0: only
