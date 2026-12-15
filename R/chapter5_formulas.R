@@ -1555,3 +1555,268 @@ pipsa_approx_poisson <- function(lambda, a = -Inf, b = Inf, include_a = TRUE, in
     exact = exact, normal_cc = norm_cc, error = exact - norm_cc
   )
 }
+
+#' Find unknown constant k in a discrete probability function
+#'
+#' Solves `sum(const + coef * k) = 1` for `k`, builds the probability
+#' distribution table, and computes all population statistics.
+#'
+#' @param x Numeric vector of values of X.
+#' @param const Numeric vector of constant terms in P(X = x_i) = const_i + coef_i * k
+#'   (default all 0).
+#' @param coef Numeric vector of coefficients multiplying k (default all 1).
+#' @return List with `k`, `p` (each P(X = x_i)), `table` (from
+#'   `pipsa_gen_prob_dist()`) and `stats` (from `pipsa_discrete_popstats()`).
+#'   If that k makes some probability negative, there is no valid
+#'   distribution: it warns and returns `k` and `p` with `table` and `stats`
+#'   `NULL`.
+#' @examples
+#' # P(X = x) = k * (x + 1) for x = 0, 1, 2, 3
+#' pipsa_discrete_find_k(x = 0:3, coef = (0:3) + 1)
+#' @export
+pipsa_discrete_find_k <- function(x, const = rep(0, length(x)), coef = rep(1, length(x))) {
+  if (length(const) != length(x) || length(coef) != length(x)) {
+    stop("x, const, and coef must have the same length")
+  }
+  if (abs(sum(coef)) < 1e-12) stop("sum(coef) cannot be 0")
+  k <- (1 - sum(const)) / sum(coef)
+  p <- const + coef * k
+  p[p < 0 & p > -1e-9] <- 0 # rounding residue, not a real negative
+  if (any(p < 0)) {
+    warning("Solved k = ", k, " makes some probabilities negative: no valid distribution")
+    return(list(k = k, p = p, table = NULL, stats = NULL))
+  }
+  tbl <- pipsa_gen_prob_dist(x, p, cumulative = TRUE)
+  stats <- pipsa_discrete_popstats(tbl)
+  list(k = k, p = p, table = tbl, stats = stats)
+}
+
+#' Linear transformation Y = aX + b and combination of independent RVs
+#'
+#' Computes mean, variance, and standard deviation of `Y = a*X + b` or a
+#' linear combination `W = sum(coef_i * X_i) + b` of independent random
+#' variables. If `normal_a` or `normal_b` is finite, also computes the Normal
+#' probability `P(normal_a <= W <= normal_b)`.
+#'
+#' @param a Multiplier for single variable `Y = a*X + b` (default `1`).
+#' @param b Additive shift (default `0`).
+#' @param mean_x Mean E[X] (for single variable).
+#' @param var_x Variance Var(X) (for single variable).
+#' @param coef Numeric vector of coefficients for independent variables `W = sum(coef_i * X_i) + b`.
+#' @param means Numeric vector of means E[X_i].
+#' @param vars Numeric vector of variances Var(X_i).
+#' @param normal_a Optional lower bound for Normal probability P(normal_a <= W <= normal_b).
+#' @param normal_b Optional upper bound for Normal probability P(normal_a <= W <= normal_b).
+#' @return List with `mean`, `variance`, `sd`, and (if bounds given) `normal_prob`.
+#' @examples
+#' pipsa_linear_rv(a = 4, b = 2, mean_x = 0.75, var_x = 0.0375)
+#' # P(X > Y) where X ~ N(50, 4^2), Y ~ N(48, 3^2): W = X - Y, P(W > 0)
+#' pipsa_linear_rv(coef = c(1, -1), means = c(50, 48), vars = c(16, 9), normal_a = 0)
+#' @export
+pipsa_linear_rv <- function(a = 1, b = 0, mean_x = NULL, var_x = NULL,
+                            coef = NULL, means = NULL, vars = NULL,
+                            normal_a = -Inf, normal_b = Inf) {
+  if (!is.null(coef) && !is.null(means) && !is.null(vars)) {
+    if (length(coef) != length(means) || length(coef) != length(vars)) {
+      stop("coef, means, and vars must have equal length")
+    }
+    m <- sum(coef * means) + b
+    v <- sum((coef^2) * vars)
+  } else if (!is.null(mean_x) && !is.null(var_x)) {
+    m <- a * mean_x + b
+    v <- (a^2) * var_x
+  } else {
+    stop("Provide either (mean_x, var_x) or (coef, means, vars)")
+  }
+  s <- sqrt(v)
+  out <- list(mean = m, variance = v, sd = s)
+  if (is.finite(normal_a) || is.finite(normal_b)) {
+    out$normal_prob <- pipsa_normal_prob(m, s, a = normal_a, b = normal_b)
+  }
+  out
+}
+
+#' Find two constants k1, k2 in a continuous density f(x) = k1*g1(x) + k2*g2(x)
+#'
+#' Solves the 2x2 linear system for `(k1, k2)` using total area = 1 plus one
+#' extra condition: `"mean"` (`E[X] = cond_val`), `"prob"` (`P(c1 <= X <= d1) = cond_val`),
+#' `"cond_prob"` (`P(c1 <= X <= d1 | c2 <= X <= d2) = cond_val`), or `"ratio"`
+#' (`f(d1) = cond_val * f(c1)`).
+#'
+#' @param g1 Function of x multiplying k1.
+#' @param g2 Function of x multiplying k2.
+#' @param lower Lower bound of support.
+#' @param upper Upper bound of support.
+#' @param cond_type Type of second condition: `"mean"`, `"prob"`, `"cond_prob"`, or `"ratio"`.
+#' @param cond_val Target numeric value of the second condition.
+#' @param c1,d1 Bounds (or evaluation points for `"ratio"`) of the condition.
+#' @param c2,d2 Conditioning interval bounds for `"cond_prob"`.
+#' @param breaks Optional breakpoints for numerical integration.
+#' @return List with `k1`, `k2` and `pdf` (the solved density function).
+#' @examples
+#' # f(x) = a + b*x on [0, 1] with f(1) = 2 * f(0)
+#' pipsa_cont_find_2k(function(x) 1, function(x) x, 0, 1,
+#'                    cond_type = "ratio", cond_val = 2, c1 = 0, d1 = 1)
+#' @export
+pipsa_cont_find_2k <- function(g1, g2, lower, upper,
+                               cond_type = c("mean", "prob", "cond_prob", "ratio"),
+                               cond_val, c1 = lower, d1 = upper,
+                               c2 = lower, d2 = upper, breaks = NULL) {
+  cond_type <- match.arg(cond_type)
+  I <- function(fn, lo, hi) pipsa_cont_integrate(fn, lo, hi, breaks = breaks)
+  row1 <- c(I(g1, lower, upper), I(g2, lower, upper))
+  if (cond_type == "mean") {
+    row2 <- c(I(function(x) x * g1(x), lower, upper), I(function(x) x * g2(x), lower, upper))
+    rhs <- c(1, cond_val)
+  } else if (cond_type == "prob") {
+    row2 <- c(I(g1, c1, d1), I(g2, c1, d1))
+    rhs <- c(1, cond_val)
+  } else if (cond_type == "cond_prob") {
+    # P(c1<=X<=d1) - cond_val * P(c2<=X<=d2) = 0
+    row2 <- c(
+      I(g1, c1, d1) - cond_val * I(g1, c2, d2),
+      I(g2, c1, d1) - cond_val * I(g2, c2, d2)
+    )
+    rhs <- c(1, 0)
+  } else {
+    # f(d1) - cond_val * f(c1) = 0
+    row2 <- c(g1(d1) - cond_val * g1(c1), g2(d1) - cond_val * g2(c1))
+    rhs <- c(1, 0)
+  }
+  sol <- solve(rbind(row1, row2), rhs)
+  k1 <- sol[1]; k2 <- sol[2]
+  pdf <- function(x) k1 * g1(x) + k2 * g2(x)
+  list(k1 = k1, k2 = k2, pdf = pdf)
+}
+
+#' Continuous Uniform distribution U(a, b)
+#'
+#' Computes density, moments, quartiles, IQR, interval probability, and quantile
+#' for `X ~ U(a, b)`.
+#'
+#' @param a Lower endpoint of the uniform interval.
+#' @param b Upper endpoint of the uniform interval (`b > a`).
+#' @param lo Optional lower bound for `P(lo <= X <= hi)` (default `-Inf`).
+#' @param hi Optional upper bound for `P(lo <= X <= hi)` (default `Inf`).
+#' @param q Probability for quantile `Q(q)` (default `0.5`).
+#' @return List with `density`, `mean`, `variance`, `sd`, `q1`, `median`, `q3`,
+#'   `iqr`, `prob`, `quantile`.
+#' @examples
+#' pipsa_cont_uniform(10, 30, lo = 15, hi = 24)
+#' @export
+pipsa_cont_uniform <- function(a, b, lo = -Inf, hi = Inf, q = 0.5) {
+  if (b <= a) stop("b must be strictly greater than a")
+  prob <- punif(hi, a, b) - punif(lo, a, b)
+  q1 <- qunif(0.25, a, b)
+  q3 <- qunif(0.75, a, b)
+  list(
+    density = 1 / (b - a),
+    mean = (a + b) / 2,
+    variance = (b - a)^2 / 12,
+    sd = (b - a) / sqrt(12),
+    q1 = q1, median = (a + b) / 2, q3 = q3, iqr = q3 - q1,
+    prob = prob,
+    quantile = qunif(q, a, b)
+  )
+}
+
+#' Exponential distribution Exp(lambda)
+#'
+#' Computes moments, median, quantile, and interval probabilities for
+#' `X ~ Exp(rate)`. Accepts either `rate` (lambda) or `mean` (1/lambda).
+#'
+#' @param rate Rate parameter lambda > 0 (optional if `mean` is given).
+#' @param mean Mean 1/lambda > 0 (optional if `rate` is given).
+#' @param lo Lower bound for `P(lo <= X <= hi)` (default `0`).
+#' @param hi Upper bound for `P(lo <= X <= hi)` (default `Inf`).
+#' @param q Probability for quantile `Q(q)` (default `0.5`).
+#' @return List with `rate`, `mean`, `variance`, `sd`, `median`, `quantile`,
+#'   `prob`, `p_le_lo`, `p_gt_hi`.
+#' @examples
+#' pipsa_cont_exponential(mean = 10, lo = 5, hi = 15)
+#' @export
+pipsa_cont_exponential <- function(rate = NULL, mean = NULL, lo = 0, hi = Inf, q = 0.5) {
+  if (is.null(rate) && is.null(mean)) stop("Provide either rate (lambda) or mean")
+  if (is.null(rate)) rate <- 1 / mean
+  if (rate <= 0) stop("rate must be > 0")
+  p_lo <- if (lo <= 0) 0 else pexp(lo, rate)
+  p_hi <- if (is.infinite(hi)) 1 else pexp(hi, rate)
+  list(
+    rate = rate,
+    mean = 1 / rate,
+    variance = 1 / rate^2,
+    sd = 1 / rate,
+    median = log(2) / rate,
+    quantile = qexp(q, rate),
+    prob = max(0, p_hi - p_lo),
+    p_le_lo = p_lo,
+    p_gt_hi = 1 - p_hi
+  )
+}
+
+#' Normal cut-offs, admitted band, and expected counts
+#'
+#' Computes lower/upper cut-off limits for bottom/top percentages in a Normal
+#' distribution `N(mu, sigma)`, conditional probabilities within the admitted
+#' band, and expected counts out of `N`.
+#'
+#' @param mu Mean of the Normal distribution.
+#' @param sigma Standard deviation (> 0).
+#' @param bottom Proportion in the bottom tail (default `0`).
+#' @param top Proportion in the top tail (default `0`).
+#' @param value Optional threshold inside the admitted band to compute
+#'   `P(X > value | admitted)` and `P(X < value | admitted)`.
+#' @param N Optional total number of individuals to compute expected counts.
+#' @return List with `lower_limit`, `upper_limit`, `share_admitted`,
+#'   `p_above_given_admitted`, `p_below_given_admitted`, and expected counts.
+#' @examples
+#' # Batteries N(40, 6): bottom 10%, top 20%, % standard > 42
+#' pipsa_normal_cutoff(mu = 40, sigma = 6, bottom = 0.10, top = 0.20, value = 42, N = 300)
+#' @export
+pipsa_normal_cutoff <- function(mu, sigma, bottom = 0, top = 0, value = NULL, N = NULL) {
+  if (sigma <= 0) stop("sigma must be > 0")
+  if (bottom < 0 || top < 0 || bottom + top >= 1) stop("Invalid bottom/top proportions")
+  lo <- if (bottom > 0) qnorm(bottom, mu, sigma) else -Inf
+  hi <- if (top > 0) qnorm(1 - top, mu, sigma) else Inf
+  share <- 1 - bottom - top
+  out <- list(
+    lower_limit = lo, upper_limit = hi, share_admitted = share,
+    q1 = qnorm(0.25, mu, sigma), q3 = qnorm(0.75, mu, sigma)
+  )
+  if (!is.null(value)) {
+    p_above <- if (value >= hi) 0 else if (value <= lo) share else pnorm(hi, mu, sigma) - pnorm(value, mu, sigma)
+    p_below <- if (value <= lo) 0 else if (value >= hi) share else pnorm(value, mu, sigma) - pnorm(lo, mu, sigma)
+    out$p_above_given_admitted <- p_above / share
+    out$p_below_given_admitted <- p_below / share
+  }
+  if (!is.null(N)) {
+    out$expected_admitted <- N * share
+    if (!is.null(value)) out$expected_admitted_above <- N * share * out$p_above_given_admitted
+  }
+  out
+}
+
+#' Negative Binomial (Pascal): trial number of the r-th success
+#'
+#' Course parameterization where `N` is the trial number on which the `r`-th
+#' success occurs (`N >= r`).
+#'
+#' @param r Number of successes required (integer >= 1).
+#' @param p Probability of success per trial in (0, 1].
+#' @param n Trial number (`n >= r`).
+#' @return List with `p_exact` P(N = n), `p_at_most` P(N <= n),
+#'   `p_more_than` P(N > n), `mean`, `variance`, `sd`.
+#' @examples
+#' pipsa_negbinom(r = 3, p = 0.2, n = 10)
+#' @export
+pipsa_negbinom <- function(r, p, n) {
+  if (r < 1 || n < r) stop("Need integer r >= 1 and n >= r")
+  if (p <= 0 || p > 1) stop("p must be in (0, 1]")
+  p_eq <- dnbinom(n - r, size = r, prob = p)
+  p_le <- pnbinom(n - r, size = r, prob = p)
+  v <- r * (1 - p) / p^2
+  list(
+    p_exact = p_eq, p_at_most = p_le, p_more_than = 1 - p_le,
+    mean = r / p, variance = v, sd = sqrt(v)
+  )
+}
