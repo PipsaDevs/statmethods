@@ -2372,14 +2372,21 @@
             f_ratio <- v1 / v2
             lo <- stats::qf(alpha / 2, n1 - 1, n2 - 1)
             hi <- stats::qf(1 - alpha / 2, n1 - 1, n2 - 1)
-            eq <- f_ratio >= lo && f_ratio <= hi
-            why <- c(why, paste0(
-              "Preliminary F test: F = s1^2 / s2^2 = ", .pipsa_wiz_num(f_ratio),
-              if (eq) " in " else " outside ",
-              "[", .pipsa_wiz_num(lo), ", ", .pipsa_wiz_num(hi), "] -> ",
-              if (eq) "equal" else "different", " variances",
-              " (the function runs this test itself when equal_var is not given)"
-            ))
+            # Both samples constant: 0 / 0 = NaN, but the variances ARE equal
+            # (0), as in .pipsa_two_means_se()
+            eq <- is.nan(f_ratio) || (f_ratio >= lo && f_ratio <= hi)
+            why <- c(why, if (is.nan(f_ratio)) {
+              "Preliminary F test: s1^2 = s2^2 = 0 -> equal variances"
+            } else {
+              paste0(
+                "Preliminary F test: F = s1^2 / s2^2 = ",
+                .pipsa_wiz_num(f_ratio), if (eq) " in " else " outside ",
+                "[", .pipsa_wiz_num(lo), ", ", .pipsa_wiz_num(hi), "] -> ",
+                if (eq) "equal" else "different", " variances",
+                " (the function runs this test itself when equal_var is not",
+                " given)"
+              )
+            })
           }
           if (is.null(eq)) {
             why <- c(why, "equal_var not given: the function picks pooled or Welch with a preliminary F test")
