@@ -323,8 +323,10 @@ pipsa_counting <- function(n, k = n, order = TRUE, repetition = FALSE, reps = NU
 #' @param p_only_A P(A and not B) = P(A - B), or `NA`.
 #' @param p_only_B P(B and not A) = P(B - A), or `NA`.
 #' @param pB_given_notA P(B | not A), or `NA`.
-#' @param indep Logical; `TRUE` if the statement says A and B are independent.
-#' @param incomp Logical; `TRUE` if A and B are incompatible (disjoint).
+#' @param indep Logical; `TRUE` if the statement says A and B are independent
+#'   (an error if the other data contradict it).
+#' @param incomp Logical; `TRUE` if A and B are incompatible (disjoint); an
+#'   error if a non-zero `pAB` is also given.
 #' @return List with all event probabilities and `independent`, `incompatible`.
 #' @examples
 #' pipsa_events_solve(pA = 0.6, pB = 0.5, pA_given_B = 0.7)
@@ -337,7 +339,14 @@ pipsa_events_solve <- function(pA = NA, pB = NA, pAB = NA, p_union = NA,
                                pB_given_notA = NA,
                                indep = FALSE, incomp = FALSE) {
   ok <- function(v) !is.na(v)
-  if (incomp) pAB <- 0
+  if (incomp) {
+    if (ok(pAB) && abs(pAB) > 1e-9) {
+      stop("Inconsistent data: incomp = TRUE needs P(A and B) = 0, got ", pAB,
+        call. = FALSE
+      )
+    }
+    pAB <- 0
+  }
 
   for (it in 1:8) {
     if (!ok(pA) && ok(pAB) && ok(p_only_A)) pA <- pAB + p_only_A
@@ -367,16 +376,24 @@ pipsa_events_solve <- function(pA = NA, pB = NA, pAB = NA, p_union = NA,
   implied <- c(
     p_union = pA + pB - pAB, p_only_A = pA - pAB, p_only_B = pB - pAB,
     pA_given_B = if (pB > 0) pAB / pB else NA,
-    pB_given_A = if (pA > 0) pAB / pA else NA
+    pB_given_A = if (pA > 0) pAB / pA else NA,
+    pB_given_notA = if (pA < 1) (pB - pAB) / (1 - pA) else NA
   )
   given <- c(
     p_union = p_union, p_only_A = p_only_A, p_only_B = p_only_B,
-    pA_given_B = pA_given_B, pB_given_A = pB_given_A
+    pA_given_B = pA_given_B, pB_given_A = pB_given_A,
+    pB_given_notA = pB_given_notA
   )
   off <- !is.na(given) & !is.na(implied) & abs(given - implied) > 1e-9
   if (any(off)) {
     stop("Inconsistent data: ", paste(names(given)[off], collapse = ", "),
       " does not match P(A) = ", pA, ", P(B) = ", pB, ", P(A and B) = ", pAB,
+      call. = FALSE
+    )
+  }
+  if (indep && abs(pAB - pA * pB) > 1e-9) {
+    stop("Inconsistent data: indep = TRUE needs P(A and B) = P(A) * P(B) = ",
+      pA * pB, ", got ", pAB,
       call. = FALSE
     )
   }
