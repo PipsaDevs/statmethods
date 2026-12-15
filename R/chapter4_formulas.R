@@ -598,9 +598,11 @@ pipsa_table_prob <- function(tab, row = 1, col = 1) {
 #' @param fav Number of favourable items (e.g. red/white balls).
 #' @param other Number of other items.
 #' @param replace Logical; `TRUE` for with replacement, `FALSE` without (default).
-#' @return List with `p_FF`, `p_FO`, `p_OF`, `p_OO`, `p_same`, `p_diff`,
-#'   `p_first_fav`, `p_second_fav`, `p_at_least_one_fav`,
-#'   `p_first_fav_given_second_fav`, `p_second_fav_given_first_fav`,
+#' @return List with `possible_cases` (ordered pairs of draws: N^2 with
+#'   replacement, N (N - 1) without, the Laplace denominator of the branches),
+#'   `p_FF`, `p_FO`, `p_OF`, `p_OO`, `p_same`, `p_diff`, `p_first_fav`,
+#'   `p_second_fav`, `p_at_least_one_fav`, `p_first_fav_given_second_fav`,
+#'   `p_second_fav_given_first_fav`, `p_second_fav_given_first_other`,
 #'   `p_both_fav_given_at_least_one`.
 #' @examples
 #' pipsa_urn_draws(fav = 7, other = 5, replace = FALSE)
@@ -616,7 +618,8 @@ pipsa_urn_draws <- function(fav, other, replace = FALSE) {
   p_second <- p_FF + p_OF
   p_at_least_one <- 1 - p_OO
   list(
-    possible_cases = if (replace) N^2 else choose(N, 2),
+    # Ordered pairs, like the branches FF, FO, OF, OO
+    possible_cases = N * d,
     p_FF = p_FF, p_FO = p_FO, p_OF = p_OF, p_OO = p_OO,
     p_same = p_FF + p_OO, p_diff = p_FO + p_OF,
     p_first_fav = fav / N, p_second_fav = p_second,
