@@ -475,7 +475,9 @@
     observed = "Observed count of each class, as c(...)",
     probs = "Probability of each class under H0, as c(...)",
     expected = "Expected count of each class under H0, as c(...)",
-    dist = "Distribution to fit, in quotes: \"poisson\", \"binomial\", \"normal\" or \"uniform\"",
+    dist = "Distribution to fit, in quotes: \"poisson\", \"binomial\", \"normal\", \"exponential\" or \"uniform\"",
+    values = "Value of each class, as c(0, 1, 2, ...) (Poisson, binomial)",
+    breaks = "Class limits, k + 1 of them, as c(...) (Normal, exponential; uniform with intervals)",
     T1 = "Weights of estimator T1 = w1 X1 + w2 X2 + ..., as c(w1, w2, ...)",
     T2 = "Weights of estimator T2, as c(...)",
     T3 = "Weights of estimator T3, as c(...)",
@@ -2530,13 +2532,24 @@
   if (has("dist") && !has("params")) {
     why <- c(why, "dist without params: its parameters are estimated from the sample (they count in m)")
   }
+  # What each distribution needs to build its classes
+  dist <- d[["dist"]]
+  cls <- if (is.character(dist) && !has("probs", "expected")) {
+    switch(tolower(dist),
+      poisson = ,
+      binomial = "values",
+      normal = ,
+      exponential = "breaks",
+      NULL
+    )
+  }
   .pipsa_wiz_rec(
     "Chi-square goodness of fit (chapter 6)",
     fn = fn,
-    call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = "observed"),
+    call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = c("observed", cls)),
     why = why,
     also = "Classes with e_i < 5 are merged (merge_rule)",
-    need = .pipsa_wiz_missing(d, c("observed", "probs|expected|dist"))
+    need = .pipsa_wiz_missing(d, c("observed", "probs|expected|dist", cls))
   )
 }
 
