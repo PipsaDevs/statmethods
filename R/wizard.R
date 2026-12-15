@@ -92,6 +92,39 @@
     "exact_binomial", "N", "round_welch_df", "xbar1", "xbar2"
   ),
   pipsa_chisq_independence = c("tab", "alpha", "conf"),
+  # Added with the exam guide (PR #28)
+  pipsa_counting = c("n", "k", "order", "repetition", "reps"),
+  pipsa_events_solve = c(
+    "pA", "pB", "pAB", "p_union", "pA_given_B", "pB_given_A", "p_only_A",
+    "p_only_B", "pB_given_notA", "indep", "incomp"
+  ),
+  pipsa_events3 = c(
+    "pA", "pB", "pC", "pAB", "pAC", "pBC", "pABC", "total", "indep"
+  ),
+  pipsa_bayes_binomial = c("priors", "rates", "n", "k_min", "k_max", "names"),
+  pipsa_urn_draws = c("fav", "other", "replace"),
+  pipsa_urn_transfer = c("a_fav", "a_other", "b_fav", "b_other"),
+  pipsa_system_reliability = c("p", "k"),
+  pipsa_min_trials = c("p", "target", "k"),
+  pipsa_table_prob = c("tab", "row", "col"),
+  pipsa_negbinom = c("r", "p", "n"),
+  pipsa_discrete_find_k = c("x", "const", "coef"),
+  pipsa_cont_find_2k = c(
+    "g1", "g2", "lower", "upper", "cond_type", "cond_val", "c1", "d1", "c2",
+    "d2", "breaks"
+  ),
+  pipsa_cont_uniform = c("a", "b", "lo", "hi", "q"),
+  pipsa_cont_exponential = c("rate", "mean", "lo", "hi", "q"),
+  pipsa_normal_cutoff = c("mu", "sigma", "bottom", "top", "value", "N"),
+  pipsa_linear_rv = c(
+    "a", "b", "mean_x", "var_x", "coef", "means", "vars", "normal_a",
+    "normal_b"
+  ),
+  pipsa_compare_estimators = c("T1", "T2", "T3", "T4"),
+  pipsa_sampling_prop_prob = c("p", "n", "a", "b"),
+  pipsa_ht_power = c(
+    "type", "null_value", "alt_value", "n", "alpha", "alt", "sigma", "k_crit"
+  ),
   pipsa_chisq_gof = c(
     "observed", "alpha", "expected", "probs", "dist", "values", "breaks",
     "binomial_size", "params", "m", "merge_rule", "conf"
@@ -108,8 +141,11 @@
 .pipsa_wiz_types <- list(
   counting = list(
     ch = 4, desc = "Counting: variations, permutations, combinations",
-    give = "n, k, order = TRUE/FALSE, repetition = TRUE/FALSE",
-    fns = c("pipsa_perm", "pipsa_combination"),
+    give = paste(
+      "n, k, order = TRUE/FALSE, repetition = TRUE/FALSE |",
+      "n, reps = c(n1, n2, ...) (some elements equal)"
+    ),
+    fns = c("pipsa_perm", "pipsa_combination", "pipsa_counting"),
     extra = c("order", "repetition")
   ),
   hypergeometric = list(
@@ -119,29 +155,57 @@
   ),
   events = list(
     ch = 4, desc = "Two events: union, conditionals, independence",
-    give = "pA, pB, pAB", fns = "pipsa_events", extra = character()
+    give = paste(
+      "pA, pB, pAB | any 3 of pA, pB, pAB, p_union, pA_given_B, pB_given_A,",
+      "pB_given_notA, p_only_A, p_only_B (indep or incomp = TRUE count as one)"
+    ),
+    fns = c("pipsa_events", "pipsa_events_solve"), extra = character()
+  ),
+  events3 = list(
+    ch = 4, desc = "Three events A, B, C (inclusion-exclusion)",
+    give = "pA, pB, pC, pAB, pAC, pBC, pABC (or indep = TRUE); counts + total",
+    fns = "pipsa_events3", extra = character()
   ),
   bayes = list(
     ch = 4, desc = "Total probability and Bayes (also diagnostic tests)",
     give = paste(
       "priors, conds | prevalence, sensitivity, specificity |",
-      "known_priors, known_conds, missing_prior, total_p"
+      "known_priors, known_conds, missing_prior, total_p |",
+      "priors, rates, n, k_min, k_max (n trials from one source)"
     ),
     fns = c(
-      "pipsa_bayes", "pipsa_diagnostic_test", "pipsa_solve_missing_cond"
+      "pipsa_bayes", "pipsa_diagnostic_test", "pipsa_solve_missing_cond",
+      "pipsa_bayes_binomial"
     ),
     extra = character()
+  ),
+  urn = list(
+    ch = 4, desc = "Urns: two draws in a row, or a ball moved to another urn",
+    give = "fav, other, replace = TRUE/FALSE | a_fav, a_other, b_fav, b_other",
+    fns = c("pipsa_urn_draws", "pipsa_urn_transfer"), extra = character()
+  ),
+  reliability = list(
+    ch = 4, desc = "Independent components (series, parallel, k of n), fewest trials",
+    give = "p = c(...) of each component, k | p, target, k (fewest trials)",
+    fns = c("pipsa_system_reliability", "pipsa_min_trials"),
+    extra = character()
+  ),
+  table = list(
+    ch = 4, desc = "Two-way table: joint, marginal and conditional probabilities",
+    give = "tab (a matrix of counts or probabilities), row, col",
+    fns = "pipsa_table_prob", extra = character()
   ),
   discrete = list(
     ch = 5, desc = "Discrete model: binomial, Poisson, geometric, ...",
     give = paste(
-      "n, p | lambda | p + model | a, b (uniform) | x, p (table);",
-      "a, b for P(a <= X <= b); ask = \"prob\" or \"approx\""
+      "n, p | lambda | p + model | a, b (uniform) | x, p (table) |",
+      "r, p, n (negative binomial) | x, const, coef (table with a k);",
+      "a, b for P(a <= X <= b); ask = \"prob\", \"approx\" or \"find_k\""
     ),
     fns = c(
       "pipsa_disc_dist", "pipsa_gen_prob_dist", "pipsa_discrete_popstats",
       "pipsa_discrete_interval_prob", "pipsa_approx_binomial",
-      "pipsa_approx_poisson"
+      "pipsa_approx_poisson", "pipsa_negbinom", "pipsa_discrete_find_k"
     ),
     extra = c("model", "lambda", "max_k")
   ),
@@ -150,27 +214,44 @@
     give = paste(
       "pdf or cdf (R functions), lower, upper; ask = \"prob\",",
       "\"cond_prob\", \"quantile\", \"stats\", \"find_k\", \"find_c\",",
-      "\"cdf\", \"pdf\" or \"support\""
+      "\"cdf\", \"pdf\", \"support\" or \"find_2k\" (g1, g2, cond_type,",
+      "cond_val)"
     ),
     fns = c(
       "pipsa_cont_integrate", "pipsa_cont_cdf", "pipsa_cont_pdf_from_cdf",
       "pipsa_cont_prob", "pipsa_cont_cond_prob", "pipsa_cont_quantile",
       "pipsa_cont_popstats", "pipsa_find_k_scale", "pipsa_find_c_for_prob",
-      "pipsa_continuous_find_k_cdf", "pipsa_continuous_find_k_pdf"
+      "pipsa_continuous_find_k_cdf", "pipsa_continuous_find_k_pdf",
+      "pipsa_cont_find_2k"
     ),
+    extra = character()
+  ),
+  cont_model = list(
+    ch = 5, desc = "Continuous uniform U(a, b) or exponential",
+    give = "a, b | rate or mean; lo, hi for P(lo <= X <= hi); q for a quantile",
+    fns = c("pipsa_cont_uniform", "pipsa_cont_exponential"),
     extra = character()
   ),
   normal = list(
     ch = 5, desc = "Normal distribution: probabilities, quantiles, parameters",
     give = paste(
       "mu, sigma (or sigma_sq), a, b | p for a quantile |",
-      "mu, a, b, central_prob | x1, p1, x2, p2"
+      "mu, a, b, central_prob | x1, p1, x2, p2 |",
+      "mu, sigma, bottom, top (cut-offs), value, N"
     ),
     fns = c(
       "pipsa_normal_prob", "pipsa_normal_find_sigma",
-      "pipsa_normal_find_params"
+      "pipsa_normal_find_params", "pipsa_normal_cutoff"
     ),
     extra = c("sigma_sq", "p")
+  ),
+  linear = list(
+    ch = 5, desc = "Y = aX + b, or a combination of independent variables",
+    give = paste(
+      "a, b, mean_x, var_x | coef, means, vars (+ b);",
+      "normal_a, normal_b for a probability if they are Normal"
+    ),
+    fns = "pipsa_linear_rv", extra = character()
   ),
   clt = list(
     ch = 5, desc = "Central Limit Theorem: sum or mean of n variables",
@@ -179,12 +260,20 @@
   ),
   estimate = list(
     ch = 6, desc = "Point estimators from a sample",
-    give = "x (ni)", fns = "pipsa_point_estimators", extra = character()
+    give = "x (ni) | T1 = c(weights), T2 = ... (compare estimators)",
+    fns = c("pipsa_point_estimators", "pipsa_compare_estimators"),
+    extra = character()
   ),
   sampling = list(
     ch = 6, desc = "Probability about the sample mean or sample variance",
-    give = "mu, n, sigma or s, a, b | sigma_sq, n, s2_low, s2_high",
-    fns = c("pipsa_sampling_mean_prob", "pipsa_sampling_var_prob"),
+    give = paste(
+      "mu, n, sigma or s, a, b | sigma_sq, n, s2_low, s2_high |",
+      "p, n, a, b (sample proportion)"
+    ),
+    fns = c(
+      "pipsa_sampling_mean_prob", "pipsa_sampling_var_prob",
+      "pipsa_sampling_prop_prob"
+    ),
     extra = character()
   ),
   sample_size = list(
@@ -210,6 +299,14 @@
     ch = 6, desc = "Hypothesis test (one or two samples)",
     give = "as ci, plus null_value and alt = \"!=\", \"<\" or \">\"",
     fns = "pipsa_ht", extra = "lambda_hat"
+  ),
+  power = list(
+    ch = 6, desc = "Errors and power of a test (type I, type II, 1 - beta)",
+    give = paste(
+      "null_value, alt_value, n, alpha, alt; sigma (mean) |",
+      "ask = \"proportion\" | ask = \"binom\" (+ k_crit)"
+    ),
+    fns = "pipsa_ht_power", extra = character()
   ),
   chisq = list(
     ch = 6, desc = "Chi-square tests: independence or goodness of fit",
@@ -251,7 +348,33 @@
     known_priors = "P(A_j) of the causes whose P(D | A_j) you know, as c(...)",
     known_conds = "Those known P(D | A_j), as c(...)",
     missing_prior = "P(A_k) of the cause whose P(D | A_k) is unknown",
-    total_p = "The total probability P(D)"
+    total_p = "The total probability P(D)",
+    p_union = "P(A or B): at least one of the two",
+    pA_given_B = "P(A | B)",
+    pB_given_A = "P(B | A) (two-stage tree: P(2nd | 1st))",
+    pB_given_notA = "P(B | not A) (two-stage tree: P(2nd | not 1st))",
+    p_only_A = "P(only A) = P(A and not B)",
+    p_only_B = "P(only B) = P(B and not A)",
+    pC = "P(C)",
+    pAC = "P(A and C)",
+    pBC = "P(B and C)",
+    pABC = "P(A and B and C)",
+    total = "Total number of cases, when the data are counts (e.g. 120 people)",
+    rates = "Probability p_i of each source A_i in ONE trial, as c(...)",
+    k_min = "Fewest successes seen (\"at least 1\" -> 1)",
+    k_max = "Most successes seen (blank: all n)",
+    fav = "Favourable balls in the urn (e.g. red)",
+    other = "Other balls in the urn",
+    a_fav = "Favourable balls in urn A (the one a ball is moved FROM)",
+    a_other = "Other balls in urn A",
+    b_fav = "Favourable balls in urn B (the one you draw from)",
+    b_other = "Other balls in urn B",
+    p = "Probability that each component works, as c(...)",
+    target = "Probability to reach (\"at least 0.99\" -> 0.99)",
+    tab = "Two-way table of counts or probabilities (a matrix)",
+    row = "Row of the cell asked about (a number)",
+    col = "Column of the cell asked about (a number)",
+    reps = "How many times each repeated element appears, as c(n1, n2, ...)"
   ),
   "5" = c(
     n = "Number of trials n (or of variables added / averaged, CLT)",
@@ -278,7 +401,32 @@
     x1 = "A value x1 whose P(X <= x1) you know",
     p1 = "P(X <= x1)",
     x2 = "Another value x2 whose P(X <= x2) you know",
-    p2 = "P(X <= x2)"
+    p2 = "P(X <= x2)",
+    r = "Number of successes r wanted (negative binomial)",
+    const = "Constant part of each P(X = x), as c(...) (P = const + coef * k)",
+    coef = "Coefficients, as c(...): of k in each P(X = x), or c_i of a combination",
+    mean_x = "Mean E[X]",
+    var_x = "Variance Var(X) (SD given? square it)",
+    means = "Means E[X_i] of each variable, as c(...)",
+    vars = "Variances Var(X_i) of each variable, as c(...)",
+    normal_a = "Left end of P(normal_a <= Y <= normal_b), if the variables are Normal",
+    normal_b = "Right end of P(normal_a <= Y <= normal_b)",
+    g1 = "The part multiplied by k1, an R function",
+    g2 = "The part multiplied by k2, an R function",
+    cond_val = "Value of the second condition (the mean, probability or ratio given)",
+    c1 = "The condition goes from c1 (\"ratio\": f(c1) on top)",
+    d1 = "The condition goes to d1 (\"ratio\": f(d1) below)",
+    c2 = "Conditioning interval from c2 (conditional probability)",
+    d2 = "Conditioning interval to d2",
+    rate = "Rate lambda of the exponential (events per unit of time)",
+    mean = "Mean waiting time 1 / lambda (exponential)",
+    lo = "Left end of P(lo <= X <= hi)",
+    hi = "Right end of P(lo <= X <= hi)",
+    q = "Probability of the quantile asked (0.5 = median, 0.25 = Q1)",
+    bottom = "Share left out at the bottom (\"the lowest 10%\" -> 0.10)",
+    top = "Share left out at the top (\"the best 5%\" -> 0.05)",
+    value = "A value inside the band, for a probability among the admitted",
+    N = "How many individuals in total (to get expected counts)"
   ),
   "6" = c(
     x = "Raw sample data: the list of values, as c(...) or a variable",
@@ -325,7 +473,12 @@
     observed = "Observed count of each class, as c(...)",
     probs = "Probability of each class under H0, as c(...)",
     expected = "Expected count of each class under H0, as c(...)",
-    dist = "Distribution to fit, in quotes: \"poisson\", \"binomial\", \"normal\" or \"uniform\""
+    dist = "Distribution to fit, in quotes: \"poisson\", \"binomial\", \"normal\" or \"uniform\"",
+    T1 = "Weights of estimator T1 = w1 X1 + w2 X2 + ..., as c(w1, w2, ...)",
+    T2 = "Weights of estimator T2, as c(...)",
+    T3 = "Weights of estimator T3, as c(...)",
+    alt_value = "True value under H1 (mu1 or p1), for the power or type II error",
+    k_crit = "Critical count k: reject H0 when X >= k (or X <= k)"
   )
 )
 
@@ -373,7 +526,39 @@
       "\">\"" = "Greater than the value"
     ),
     dont_know = "It doesn't say (two-sided)"
+  ),
+  indep = list(
+    q = "Does the statement say the events are independent?",
+    opts = c("TRUE" = "Yes, independent", "FALSE" = "No")
+  ),
+  incomp = list(
+    q = "Does it say A and B are incompatible (they can't happen together)?",
+    opts = c("TRUE" = "Yes, incompatible: P(A and B) = 0", "FALSE" = "No")
+  ),
+  replace = list(
+    q = "Is the first ball put back before the second draw?",
+    opts = c(
+      "TRUE" = "Yes: with replacement", "FALSE" = "No: without replacement"
+    ),
+    dont_know = "It doesn't say (without replacement)"
+  ),
+  cond_type = list(
+    q = "Besides total area 1, what does the statement give?",
+    opts = c(
+      "\"mean\"" = "The mean E[X]",
+      "\"prob\"" = "A probability P(c1 <= X <= d1)",
+      "\"cond_prob\"" = "A conditional probability P(c1 <= X <= d1 | c2 <= X <= d2)",
+      "\"ratio\"" = "A ratio f(c1) / f(d1)"
+    )
   )
+)
+
+#' Data given as the two ends of an interval: the statement may give both,
+#' so a field "a|b" asks for each one instead of "which of these"
+#' @noRd
+.pipsa_wiz_ends <- c(
+  "a", "b", "s2_low", "s2_high", "k_min", "k_max", "lo", "hi", "normal_a",
+  "normal_b", "bottom", "top"
 )
 
 #' One thing a statement can ask
@@ -385,14 +570,17 @@
 #' @param set Data fixed by the goal (e.g. `model = "binomial"`).
 #' @param fields Data to ask for, in order; `"a|b"` means "a or b".
 #' @param opt Other data the goal accepts (not asked; no penalty when ticked).
+#'   `"a+b+c"` means "any of these" (the student ticks the ones given).
 #' @param rules Names of `.pipsa_wiz_rules` to ask after the data.
+#' @param labels Labels that replace the catalog's for this goal only (when a
+#'   name means something else here, e.g. `a` in Y = aX + b).
 #' @noRd
 .pipsa_wiz_goal <- function(ch, type, label, ask = NULL, set = list(),
                             fields = character(), opt = character(),
-                            rules = character()) {
+                            rules = character(), labels = character()) {
   list(
     ch = ch, type = type, label = label, ask = ask, set = set,
-    fields = fields, opt = opt, rules = rules
+    fields = fields, opt = opt, rules = rules, labels = labels
   )
 }
 
@@ -470,6 +658,14 @@
       ask = ask, fields = fields, opt = opt
     )
   }
+  disc <- function(...) g(5, "discrete", ...)
+  power <- function(ask, label, fields) {
+    g(6, "power", paste("Power / type II error of a test:", label),
+      ask = ask, fields = c("null_value", "alt_value", "n", fields, "alpha"),
+      rules = "alt",
+      labels = c(null_value = "Value under H0 (mu0 or p0)")
+    )
+  }
   fx <- c("pdf|cdf", "lower", "upper")
   c(
     list(
@@ -477,12 +673,43 @@
       g(4, "counting", "How many ways: arrangements, orderings or groups",
         fields = c("n", "k"), rules = c("order", "repetition")
       ),
+      g(4, "counting",
+        "Orderings of ALL n elements when some are equal (anagrams: MISSISSIPPI)",
+        fields = c("n", "reps")
+      ),
       g(4, "hypergeometric",
         "A probability drawing WITHOUT replacement (e.g. 3 defective out of 20)",
         fields = c("N", "K", "n", "k")
       ),
+      g(4, "urn", "Two draws in a row from an urn (with or without replacement)",
+        fields = c("fav", "other"), rules = "replace"
+      ),
+      g(4, "urn", "A ball is moved from urn A to urn B, then one is drawn from B",
+        fields = c("a_fav", "a_other", "b_fav", "b_other")
+      ),
       g(4, "events", "Two events: P(A or B), P(A | B), are they independent?",
         fields = c("pA", "pB", "pAB")
+      ),
+      g(4, "events",
+        "Two events from other data: P(A or B), P(B | A), a two-stage tree...",
+        fields = c(
+          "pA",
+          "pB+pAB+p_union+pA_given_B+pB_given_A+pB_given_notA+p_only_A+p_only_B"
+        ),
+        rules = c("indep", "incomp")
+      ),
+      g(4, "events3", "Three events A, B, C: union, none, exactly one...",
+        fields = c("pA", "pB", "pC", "pAB", "pAC", "pBC", "pABC"),
+        opt = "total", rules = "indep",
+        labels = c(
+          pA = "P(A), or how many are in A (then give total)",
+          pB = "P(B), or how many are in B",
+          pC = "P(C), or how many are in C"
+        )
+      ),
+      g(4, "table",
+        "A two-way table: joint, marginal and conditional probabilities",
+        fields = c("tab", "row", "col")
       ),
       g(4, "bayes", "Several causes A_i: total P(D), or P(A_i | D) (Bayes)",
         fields = c("priors", "conds"), opt = "names"
@@ -493,34 +720,63 @@
       g(4, "bayes", "P(D) is known and one P(D | A_k) is missing",
         fields = c("known_priors", "known_conds", "missing_prior", "total_p")
       ),
+      g(4, "bayes",
+        "Several sources, n trials from ONE of them: P(source | what was seen)",
+        fields = c("priors", "rates", "n", "k_min|k_max"), opt = "names",
+        labels = c(n = "Number of trials n (all from the same source)")
+      ),
+      g(4, "reliability",
+        "Independent components: P(the system works) in series, parallel, k of n",
+        fields = c("p", "k"),
+        labels = c(k = "k, for \"exactly / at least / at most k work\" (optional)")
+      ),
+      g(4, "reliability",
+        "The fewest trials (or components) to reach a target probability",
+        fields = c("p", "target", "k"),
+        labels = c(
+          p = "Probability of success in ONE trial",
+          k = "Successes needed: at least k (blank: 1)"
+        )
+      ),
       # Chapter 5
-      g(5, "discrete", "Binomial: number of successes in n independent trials",
+      disc("Binomial: number of successes in n independent trials",
         set = list(model = "binomial"), fields = c("n", "p", bounds),
         opt = incl, rules = incl
       ),
-      g(5, "discrete", "Poisson: number of events in an interval of time or space",
+      disc("Poisson: number of events in an interval of time or space",
         set = list(model = "poisson"), fields = c("lambda", bounds),
         opt = c(incl, "max_k"), rules = incl
       ),
-      g(5, "discrete", "Geometric: number of trials until the first success",
+      disc("Geometric: number of trials until the first success",
         set = list(model = "geometric"), fields = c("p", bounds),
         opt = c(incl, "max_k"), rules = incl
       ),
-      g(5, "discrete", "Bernoulli: one single trial, success or failure",
+      disc("Bernoulli: one single trial, success or failure",
         set = list(model = "bernoulli"), fields = "p"
       ),
-      g(5, "discrete", "Discrete uniform: every value from a to b equally likely",
+      disc("Discrete uniform: every value from a to b equally likely",
         set = list(model = "uniform"), fields = bounds
       ),
-      g(5, "discrete", "X given by a table of values and their probabilities",
+      disc("Negative binomial (Pascal): the trial of the r-th success",
+        set = list(model = "negbinom"), fields = c("r", "p", "n"),
+        labels = c(
+          p = "Probability of success in ONE trial",
+          n = "Trial number n asked about: P(N = n), P(N <= n)"
+        )
+      ),
+      disc("X given by a table of values and their probabilities",
         set = list(model = "table"), fields = c("x", "p", bounds),
         opt = incl, rules = incl
       ),
-      g(5, "discrete", "Approximate a binomial probability (n large)",
+      disc("X given by a table with an unknown constant k (find k first)",
+        ask = "find_k", fields = c("x", "const", "coef"),
+        labels = c(coef = "Coefficient of k in each P(X = x), as c(...)")
+      ),
+      disc("Approximate a binomial probability (n large)",
         ask = "approx", set = list(model = "binomial"),
         fields = c("n", "p", bounds), opt = incl, rules = incl
       ),
-      g(5, "discrete", "Approximate a Poisson probability (lambda large)",
+      disc("Approximate a Poisson probability (lambda large)",
         ask = "approx", set = list(model = "poisson"),
         fields = c("lambda", bounds), opt = incl, rules = incl
       ),
@@ -533,12 +789,23 @@
       cont("find_k", "the constant k that makes f(x) a density",
         c("g", "lower", "upper")
       ),
+      cont("find_2k", "two constants k1, k2 in f(x) = k1 g1(x) + k2 g2(x)",
+        c("g1", "g2", "lower", "upper", "cond_type", "cond_val"),
+        opt = c("c1", "d1", "c2", "d2", "breaks")
+      ),
       cont("find_c", "the c with P(a <= X <= c) equal to a given probability",
         c(fx, "a", "target_prob")
       ),
       cont("cdf", "F(x) from f(x)", c("pdf", "lower", "upper")),
       cont("pdf", "f(x) from F(x)", c("cdf", "lower", "upper"), opt = character()),
       cont("support", "an unknown end k of the support", c("pdf|cdf", "lower")),
+      g(5, "cont_model", "Continuous uniform U(a, b): any value in [a, b] equally likely",
+        ask = "uniform", fields = c("a", "b", "lo|hi", "q"),
+        labels = c(a = "Smallest value a", b = "Largest value b")
+      ),
+      g(5, "cont_model", "Exponential: waiting time until an event (rate or mean)",
+        ask = "exponential", fields = c("rate|mean", "lo|hi", "q")
+      ),
       g(5, "normal", "Normal: P(a <= X <= b)",
         fields = c("mu", "sigma|sigma_sq", bounds)
       ),
@@ -551,6 +818,22 @@
       g(5, "normal", "Normal: find mu and sigma from two known probabilities",
         fields = c("x1", "p1", "x2", "p2")
       ),
+      g(5, "normal",
+        "Normal: cut-offs leaving out the bottom / top share (admitted band)",
+        ask = "cutoff", fields = c("mu", "sigma|sigma_sq", "bottom|top"),
+        opt = c("value", "N")
+      ),
+      g(5, "linear", "Y = aX + b: mean and variance (and a probability if X is Normal)",
+        fields = c("a", "b", "mean_x", "var_x", "normal_a|normal_b"),
+        labels = c(a = "a in Y = aX + b", b = "b in Y = aX + b")
+      ),
+      g(5, "linear", "A combination c1 X1 + c2 X2 + ... (+ b) of independent variables",
+        fields = c("coef", "means", "vars", "b", "normal_a|normal_b"),
+        labels = c(
+          coef = "Coefficients c_i, as c(...)",
+          b = "Constant b added (blank: 0)"
+        )
+      ),
       g(5, "clt", "SUM of n independent variables (Central Limit Theorem)",
         set = list(mode = "sum"), fields = c("mu", "sigma|sigma_sq", "n", bounds)
       ),
@@ -561,6 +844,9 @@
       g(6, "estimate", "Point estimates from a sample (mean, quasi-variance, proportion)",
         fields = "x", opt = c("ni", "prop_cond")
       ),
+      g(6, "estimate", "Compare estimators T = w1 X1 + ... (unbiased? more efficient?)",
+        ask = "compare", fields = c("T1", "T2", "T3")
+      ),
       g(6, "sampling", "Probability that the sample mean xbar is between two values",
         ask = "mean", fields = c("mu", "n", "sigma|sigma_sq|s|s_sq", bounds),
         opt = c("N", "s_biased")
@@ -568,6 +854,14 @@
       g(6, "sampling", "Probability that the sample variance S^2 is between two values",
         ask = "variance", fields = c("sigma_sq|sigma", "n", "s2_low", "s2_high"),
         opt = "s_biased"
+      ),
+      g(6, "sampling", "Probability that the sample proportion p_hat is between two values",
+        ask = "proportion", fields = c("p", "n", bounds),
+        labels = c(
+          p = "Population proportion p",
+          a = "Left end a of the interval for p_hat",
+          b = "Right end b of the interval for p_hat"
+        )
       ),
       g(6, "sample_size", "Sample size to estimate a MEAN with a given error E",
         ask = "mean", fields = c("E", "sigma|sigma_sq", "conf|alpha"),
@@ -581,6 +875,9 @@
     inference(FALSE),
     inference(TRUE),
     list(
+      power("mean", "a mean (sigma known)", "sigma"),
+      power("proportion", "a proportion (Normal approximation)", character()),
+      power("binom", "exact binomial, reject H0 when X >= k (or <= k)", "k_crit"),
       g(6, "chisq", "Chi-square: are two variables independent? (contingency table)",
         ask = "independence", fields = c("tab", "alpha|conf")
       ),
@@ -711,8 +1008,24 @@
   }
   also <- paste(
     "All n elements with repeated groups (n1 equal, n2 equal, ...):",
-    "factorial(n) / prod(factorial(c(n1, n2, ...)))"
+    "pipsa_counting(n, reps = c(n1, n2, ...))"
   )
+  if (!is.null(d[["reps"]])) {
+    reps <- d[["reps"]]
+    why <- "All n elements in a row, some equal -> PR = n! / (n1! n2! ...)"
+    if (is.numeric(reps) && is.numeric(d[["n"]]) && sum(reps) != d[["n"]]) {
+      why <- c(why, paste0(
+        "WARNING: reps adds up to ", sum(reps), ", not n = ", d[["n"]],
+        " (count the elements that appear once as 1)"
+      ))
+    }
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_counting",
+      call = .pipsa_wiz_mk("pipsa_counting", c("n", "reps"), d, f, req = "n"),
+      why = why, need = .pipsa_wiz_missing(d, "n")
+    ))
+  }
   order <- d[["order"]]
   if (is.null(order)) {
     return(.pipsa_wiz_rec(
@@ -792,6 +1105,31 @@
 
 #' @noRd
 .pipsa_wiz_events <- function(d, ask, f) {
+  other <- c(
+    "p_union", "pA_given_B", "pB_given_A", "pB_given_notA", "p_only_A",
+    "p_only_B", "indep", "incomp"
+  )
+  if (.pipsa_wiz_has(d, other)) {
+    probs <- c("pA", "pB", "pAB", other[1:6])
+    given <- sum(names(d) %in% probs) + isTRUE(d[["indep"]]) +
+      isTRUE(d[["incomp"]])
+    return(.pipsa_wiz_rec(
+      "Two events (chapter 4)",
+      fn = "pipsa_events_solve",
+      call = .pipsa_wiz_mk(
+        "pipsa_events_solve", .pipsa_wiz_id("pipsa_events_solve"), d, f
+      ),
+      why = c(
+        "Any 3 facts about A and B (or 2 + independent / incompatible) fix",
+        "P(A), P(B) and P(A and B); everything else follows from them:",
+        "P(A and B) = P(B | A) P(A); a two-stage tree: P(B) = P(B | A) P(A) + P(B | not A) P(not A)"
+      ),
+      also = "It stops if some data contradict the rest (a typo in the statement?)",
+      need = if (given < 3) {
+        paste0("pAB (or ", paste(other[1:6], collapse = " or "), ")")
+      }
+    ))
+  }
   req <- c("pA", "pB", "pAB")
   also <- character()
   if (!.pipsa_wiz_has(d, "pAB")) {
@@ -845,6 +1183,24 @@
       need = .pipsa_wiz_missing(d, req)
     ))
   }
+  if (.pipsa_wiz_has(d, c("rates", "k_min", "k_max"))) {
+    req <- c("priors", "rates", "n")
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_bayes_binomial",
+      call = .pipsa_wiz_mk(
+        "pipsa_bayes_binomial", .pipsa_wiz_id("pipsa_bayes_binomial"), d, f,
+        req = req
+      ),
+      why = c(
+        "n trials all from the SAME unknown source A_i, success p_i in each:",
+        "P(seen | A_i) = P(k_min <= X <= k_max) with X ~ B(n, p_i),",
+        "then total probability and Bayes as usual"
+      ),
+      also = "\"At least 1 in n\": k_min = 1 (k_max = n by default)",
+      need = .pipsa_wiz_missing(d, req)
+    ))
+  }
   why <- c(
     "Causes A_i with priors P(A_i) and P(D | A_i):",
     "P(D) = sum P(A_i) P(D | A_i) (total probability),",
@@ -874,16 +1230,150 @@
   )
 }
 
+#' @noRd
+.pipsa_wiz_events3 <- function(d, ask, f) {
+  indep <- isTRUE(d[["indep"]])
+  inter <- c("pAB", "pAC", "pBC", "pABC")
+  req <- c("pA", "pB", "pC", if (!indep) inter)
+  why <- "P(A or B or C) = P(A) + P(B) + P(C) - P(AB) - P(AC) - P(BC) + P(ABC)"
+  if (indep) {
+    why <- c(why, "Independent: P(AB) = P(A) P(B), ..., P(ABC) = P(A) P(B) P(C)")
+  }
+  if (!is.null(d[["total"]])) {
+    why <- c(why, "Counts out of total: each count is divided by total first")
+  }
+  .pipsa_wiz_rec(
+    "Three events (chapter 4)",
+    fn = "pipsa_events3",
+    call = .pipsa_wiz_mk(
+      "pipsa_events3", .pipsa_wiz_id("pipsa_events3"), d, f, req = req
+    ),
+    why = why,
+    also = "None of them: 1 - P(A or B or C) (times total for a count)",
+    need = .pipsa_wiz_missing(d, req)
+  )
+}
+
+#' @noRd
+.pipsa_wiz_urn <- function(d, ask, f) {
+  title <- "Urns (chapter 4)"
+  if (.pipsa_wiz_has(d, c("a_fav", "a_other", "b_fav", "b_other"))) {
+    req <- .pipsa_wiz_args$pipsa_urn_transfer
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_urn_transfer",
+      call = .pipsa_wiz_mk("pipsa_urn_transfer", req, d, f, req = req),
+      why = c(
+        "The ball moved from A is the unknown cause: favourable or not.",
+        "P(fav from B) by total probability; P(moved was fav | fav from B) by Bayes"
+      ),
+      need = .pipsa_wiz_missing(d, req)
+    ))
+  }
+  why <- "Two draws: P(1st and 2nd) = P(1st) P(2nd | 1st) (a two-stage tree)"
+  if (is.null(d[["replace"]])) {
+    why <- c(why, "replace not given: assuming WITHOUT replacement (replace = TRUE if it is put back)")
+  }
+  req <- c("fav", "other")
+  .pipsa_wiz_rec(
+    title,
+    fn = "pipsa_urn_draws",
+    call = .pipsa_wiz_mk(
+      "pipsa_urn_draws", c("fav", "other", "replace"), d, f, req = req
+    ),
+    why = why,
+    also = "More than two draws without replacement? pipsa_wizard(\"hypergeometric\", ...)",
+    need = .pipsa_wiz_missing(d, req)
+  )
+}
+
+#' @noRd
+.pipsa_wiz_reliability <- function(d, ask, f) {
+  title <- "Independent components and trials (chapter 4)"
+  if (!is.null(d[["target"]])) {
+    req <- c("p", "target")
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_min_trials",
+      call = .pipsa_wiz_mk("pipsa_min_trials", c(req, "k"), d, f, req = req),
+      why = c(
+        "Smallest n with P(X >= k) >= target, X ~ B(n, p);",
+        "k = 1: 1 - (1 - p)^n >= target"
+      ),
+      need = .pipsa_wiz_missing(d, req)
+    ))
+  }
+  .pipsa_wiz_rec(
+    title,
+    fn = "pipsa_system_reliability",
+    call = .pipsa_wiz_mk("pipsa_system_reliability", c("p", "k"), d, f, req = "p"),
+    why = c(
+      "Independent components: series (all work) = prod(p_i),",
+      "parallel (at least one works) = 1 - prod(1 - p_i)"
+    ),
+    also = c(
+      "k of n: give k for P(exactly / at least / at most k work)",
+      "Mixed system? Reduce it block by block (a parallel block is one component)"
+    ),
+    need = .pipsa_wiz_missing(d, "p")
+  )
+}
+
+#' @noRd
+.pipsa_wiz_table <- function(d, ask, f) {
+  .pipsa_wiz_rec(
+    "Two-way table (chapter 4)",
+    fn = "pipsa_table_prob",
+    call = .pipsa_wiz_mk("pipsa_table_prob", c("tab", "row", "col"), d, f, req = "tab"),
+    why = c(
+      "Joint = cell / total; marginals = row and column totals / total;",
+      "P(row | col) = cell / column total; independent <=> joint = product of marginals"
+    ),
+    also = "Testing independence on a sample? pipsa_wizard(\"chisq\", tab = ...)",
+    need = .pipsa_wiz_missing(d, "tab")
+  )
+}
+
 # Chapter 5
 
 #' @noRd
 .pipsa_wiz_discrete <- function(d, ask, f) {
-  ask <- if (is.null(ask)) "prob" else .pipsa_wiz_ask(ask, c("prob", "approx"))
   has <- function(...) .pipsa_wiz_has(d, c(...))
-  models <- c("uniform", "bernoulli", "binomial", "geometric", "poisson")
+  ask <- if (!is.null(ask)) {
+    .pipsa_wiz_ask(ask, c("prob", "approx", "find_k"))
+  } else if (has("const", "coef")) {
+    "find_k"
+  } else {
+    "prob"
+  }
+  if (ask == "find_k") {
+    p <- d[["const"]]
+    return(.pipsa_wiz_rec(
+      "Discrete table with an unknown constant k (chapter 5)",
+      fn = "pipsa_discrete_find_k",
+      call = .pipsa_wiz_mk(
+        "pipsa_discrete_find_k", .pipsa_wiz_id("pipsa_discrete_find_k"), d,
+        f, req = c("x", "const")
+      ),
+      why = c(
+        "P(X = x_i) = const_i + coef_i k and the probabilities add up to 1:",
+        "sum(const) + k sum(coef) = 1 -> k, then the table as usual"
+      ),
+      also = c(
+        "P(X = x) = k * x? const = 0 for every value, coef = x",
+        "Check that every P(X = x_i) is between 0 and 1 with that k"
+      ),
+      need = .pipsa_wiz_missing(d, c("x", "const"))
+    ))
+  }
+  models <- c(
+    "uniform", "bernoulli", "binomial", "geometric", "poisson", "negbinom"
+  )
   model <- d[["model"]]
   if (!is.null(model)) {
     model <- .pipsa_wiz_ask(model, c(models, "table"), what = "model")
+  } else if (has("r")) {
+    model <- "negbinom"
   } else if (has("x") && has("p")) {
     model <- "table"
   } else if (has("n") && has("p")) {
@@ -996,6 +1486,20 @@
     ))
   }
 
+  if (model == "negbinom") {
+    req <- c("r", "p", "n")
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_negbinom",
+      call = .pipsa_wiz_mk("pipsa_negbinom", req, d, f, req = req),
+      why = c(
+        "N = trial on which the r-th success happens:",
+        "P(N = n) = C(n - 1, r - 1) p^r (1 - p)^(n - r), E[N] = r / p"
+      ),
+      also = "r = 1 is the geometric (trial of the 1st success)",
+      need = .pipsa_wiz_missing(d, req)
+    ))
+  }
   params <- switch(model,
     uniform = c("a", "b"),
     bernoulli = "p",
@@ -1047,10 +1551,12 @@
   has <- function(...) .pipsa_wiz_has(d, c(...))
   asks <- c(
     "prob", "cond_prob", "quantile", "stats", "find_k", "find_c", "cdf",
-    "pdf", "support"
+    "pdf", "support", "find_2k"
   )
   if (is.null(ask)) {
-    ask <- if (has("g")) {
+    ask <- if (has("g1", "g2")) {
+      "find_2k"
+    } else if (has("g")) {
       "find_k"
     } else if (has("target_prob")) {
       "find_c"
@@ -1080,6 +1586,33 @@
   }
   title <- paste0("Continuous variable: ", ask, " (chapter 5)")
   bounds <- c("lower", "upper")
+  if (ask == "find_2k") {
+    req <- c("g1", "g2", "lower", "upper", "cond_type", "cond_val")
+    ct <- d[["cond_type"]]
+    ends <- if (is.character(ct) && ct %in% c("prob", "ratio")) {
+      c("c1", "d1")
+    } else if (identical(ct, "cond_prob")) {
+      c("c1", "d1", "c2", "d2")
+    }
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_cont_find_2k",
+      call = .pipsa_wiz_mk(
+        "pipsa_cont_find_2k", .pipsa_wiz_id("pipsa_cont_find_2k"), d, f,
+        req = req
+      ),
+      why = c(
+        "f(x) = k1 g1(x) + k2 g2(x): total area 1 plus the condition of the",
+        "statement give two linear equations in k1 and k2"
+      ),
+      also = c(
+        "cond_type: \"mean\" (E[X] = cond_val), \"prob\" (P(c1 <= X <= d1)),",
+        "  \"cond_prob\" (P(c1..d1 | c2..d2)) or \"ratio\" (f(c1) / f(d1))",
+        "Then sol$pdf is f(x): use it as pdf = for the other questions"
+      ),
+      need = .pipsa_wiz_missing(d, c(req, ends))
+    ))
+  }
 
   # F(x) is needed: given, or built from f(x) first
   with_cdf <- function() {
@@ -1306,6 +1839,25 @@
   }
   need <- .pipsa_wiz_missing(d, c("mu", "sigma|sigma_sq"))
   mu <- if (has("mu")) f("mu") else "?"
+  if (identical(ask, "cutoff") || has("bottom", "top")) {
+    rest <- .pipsa_wiz_mk("", c("bottom", "top", "value", "N"), d, f)
+    rest <- substr(rest, 2, nchar(rest) - 1)
+    return(.pipsa_wiz_rec(
+      title,
+      fn = "pipsa_normal_cutoff",
+      call = paste0(
+        "pipsa_normal_cutoff(mu = ", mu, ", sigma = ", sig,
+        if (nzchar(rest)) paste0(", ", rest), ")"
+      ),
+      why = c(
+        "Leave out the lowest share \"bottom\" and the highest \"top\":",
+        "lower = mu + z_(bottom) sigma, upper = mu + z_(1 - top) sigma",
+        why_sd
+      ),
+      also = "N gives the expected counts; value a probability among the admitted",
+      need = c(need, .pipsa_wiz_missing(d, "bottom|top"))
+    ))
+  }
   if (has("p")) {
     return(.pipsa_wiz_rec(
       title,
@@ -1383,10 +1935,88 @@
   )
 }
 
+#' @noRd
+.pipsa_wiz_cont_model <- function(d, ask, f) {
+  has <- function(...) .pipsa_wiz_has(d, c(...))
+  ask <- if (!is.null(ask)) {
+    .pipsa_wiz_ask(ask, c("uniform", "exponential"))
+  } else if (has("rate", "mean")) {
+    "exponential"
+  } else {
+    "uniform"
+  }
+  if (ask == "exponential") {
+    fn <- "pipsa_cont_exponential"
+    return(.pipsa_wiz_rec(
+      "Exponential distribution (chapter 5)",
+      fn = fn,
+      call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f),
+      why = c(
+        "Waiting time X ~ Exp(lambda): F(x) = 1 - e^(-lambda x),",
+        "E = 1 / lambda, Var = 1 / lambda^2; memoryless: P(X > s + t | X > s) = P(X > t)"
+      ),
+      also = "Given the mean instead of the rate? mean = ... (rate = 1 / mean)",
+      need = .pipsa_wiz_missing(d, "rate|mean")
+    ))
+  }
+  fn <- "pipsa_cont_uniform"
+  req <- c("a", "b")
+  .pipsa_wiz_rec(
+    "Continuous uniform (chapter 5)",
+    fn = fn,
+    call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = req),
+    why = c(
+      "X ~ U(a, b): f(x) = 1 / (b - a) on [a, b],",
+      "E = (a + b) / 2, Var = (b - a)^2 / 12"
+    ),
+    need = .pipsa_wiz_missing(d, req)
+  )
+}
+
+#' @noRd
+.pipsa_wiz_linear <- function(d, ask, f) {
+  fn <- "pipsa_linear_rv"
+  has <- function(...) .pipsa_wiz_has(d, c(...))
+  if (has("coef", "means", "vars")) {
+    req <- c("coef", "means", "vars")
+    why <- c(
+      "W = sum(c_i X_i) + b, X_i independent:",
+      "E[W] = sum(c_i E[X_i]) + b, Var(W) = sum(c_i^2 Var(X_i))"
+    )
+  } else {
+    req <- c("mean_x", "var_x")
+    why <- "Y = aX + b: E[Y] = a E[X] + b, Var(Y) = a^2 Var(X), SD(Y) = |a| SD(X)"
+  }
+  .pipsa_wiz_rec(
+    "Linear transformation / combination (chapter 5)",
+    fn = fn,
+    call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = req),
+    why = c(why, "b moves the mean but not the variance"),
+    also = c(
+      "X - Y: coef = c(1, -1), and the variances still ADD",
+      "Normal variables? normal_a, normal_b give P(normal_a <= Y <= normal_b)"
+    ),
+    need = .pipsa_wiz_missing(d, req)
+  )
+}
+
 # Chapter 6
 
 #' @noRd
 .pipsa_wiz_estimate <- function(d, ask, f) {
+  if (identical(ask, "compare") || .pipsa_wiz_has(d, c("T1", "T2"))) {
+    fn <- "pipsa_compare_estimators"
+    return(.pipsa_wiz_rec(
+      "Comparing estimators (chapter 6)",
+      fn = fn,
+      call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = c("T1", "T2")),
+      why = c(
+        "T = w1 X1 + ... + wn Xn: E[T] = mu sum(w_i), so unbiased <=> sum(w_i) = 1;",
+        "Var(T) = sigma^2 sum(w_i^2): the smaller, the more efficient"
+      ),
+      need = .pipsa_wiz_missing(d, c("T1", "T2"))
+    ))
+  }
   .pipsa_wiz_rec(
     "Point estimators (chapter 6)",
     fn = "pipsa_point_estimators",
@@ -1408,9 +2038,34 @@
 .pipsa_wiz_sampling <- function(d, ask, f) {
   has <- function(...) .pipsa_wiz_has(d, c(...))
   if (is.null(ask)) {
-    ask <- if (has("s2_low", "s2_high")) "variance" else "mean"
+    ask <- if (has("s2_low", "s2_high")) {
+      "variance"
+    } else if (has("p") && !has("mu", "sigma", "sigma_sq", "s", "s_sq")) {
+      "proportion"
+    } else {
+      "mean"
+    }
   } else {
-    ask <- .pipsa_wiz_ask(ask, c("mean", "variance"))
+    ask <- .pipsa_wiz_ask(ask, c("mean", "variance", "proportion"))
+  }
+  if (ask == "proportion") {
+    fn <- "pipsa_sampling_prop_prob"
+    why <- "p_hat ~ N(p, sqrt(p (1 - p) / n)) for n large (np >= 5 and n(1 - p) >= 5)"
+    p <- d[["p"]]
+    n <- d[["n"]]
+    if (is.numeric(p) && is.numeric(n) && min(n * p, n * (1 - p)) < 5) {
+      why <- c(why, paste0(
+        "WARNING: here np = ", .pipsa_wiz_num(n * p), ", n(1 - p) = ",
+        .pipsa_wiz_num(n * (1 - p)), ": the Normal approximation is poor"
+      ))
+    }
+    return(.pipsa_wiz_rec(
+      "Probability about the sample proportion (chapter 6)",
+      fn = fn,
+      call = .pipsa_wiz_mk(fn, .pipsa_wiz_id(fn), d, f, req = c("p", "n")),
+      why = why,
+      need = .pipsa_wiz_missing(d, c("p", "n", "a|b"))
+    ))
   }
   n <- .pipsa_wiz_size(d, "x", "ni", "n")
   if (ask == "variance") {
@@ -1859,6 +2514,47 @@
   )
 }
 
+#' @noRd
+.pipsa_wiz_power <- function(d, ask, f) {
+  has <- function(...) .pipsa_wiz_has(d, c(...))
+  why <- character()
+  ask <- if (!is.null(ask)) {
+    .pipsa_wiz_ask(ask, c("mean", "proportion", "binom"))
+  } else if (has("sigma")) {
+    "mean"
+  } else if (has("k_crit")) {
+    "binom"
+  } else {
+    why <- "No sigma: assuming a test for a proportion (exact binomial test? ask = \"binom\")"
+    "proportion"
+  }
+  req <- c("null_value", "alt_value", "n", if (ask == "mean") "sigma")
+  why <- c(
+    "Type I error alpha = P(reject H0 | H0 true); type II error",
+    "beta = P(keep H0 | the true value is alt_value); power = 1 - beta",
+    switch(ask,
+      mean = "Critical value with Xbar ~ N(mu0, sigma / sqrt(n)), beta with N(mu1, sigma / sqrt(n))",
+      proportion = "Critical value with p_hat ~ N(p0, sqrt(p0 q0 / n)), beta with N(p1, sqrt(p1 q1 / n))",
+      binom = c(
+        "Exact: X ~ B(n, p); alpha and beta are binomial sums over the rejection region",
+        if (!has("k_crit")) "k_crit not given: the function finds it from alpha"
+      )
+    ),
+    why
+  )
+  .pipsa_wiz_rec(
+    "Errors and power of a test (chapter 6)",
+    fn = "pipsa_ht_power",
+    call = .pipsa_wiz_mk(
+      "pipsa_ht_power", .pipsa_wiz_id("pipsa_ht_power", "type"), d, f,
+      req = req, lead = paste0("type = \"", ask, "\"")
+    ),
+    why = why,
+    also = "alt says where H1 is: \">\" when alt_value > null_value",
+    need = .pipsa_wiz_missing(d, req)
+  )
+}
+
 #' Print the wizard's recommendation
 #' @noRd
 .pipsa_wiz_print <- function(rec, oneline = NULL) {
@@ -1893,17 +2589,24 @@
     counting = .pipsa_wiz_counting(d, ask, f),
     hypergeometric = .pipsa_wiz_hypergeometric(d, ask, f),
     events = .pipsa_wiz_events(d, ask, f),
+    events3 = .pipsa_wiz_events3(d, ask, f),
     bayes = .pipsa_wiz_bayes(d, ask, f),
+    urn = .pipsa_wiz_urn(d, ask, f),
+    reliability = .pipsa_wiz_reliability(d, ask, f),
+    table = .pipsa_wiz_table(d, ask, f),
     discrete = .pipsa_wiz_discrete(d, ask, f),
     continuous = .pipsa_wiz_continuous(d, ask, f),
+    cont_model = .pipsa_wiz_cont_model(d, ask, f),
     normal = .pipsa_wiz_normal(d, ask, f),
+    linear = .pipsa_wiz_linear(d, ask, f),
     clt = .pipsa_wiz_clt(d, ask, f),
     estimate = .pipsa_wiz_estimate(d, ask, f),
     sampling = .pipsa_wiz_sampling(d, ask, f),
     sample_size = .pipsa_wiz_sample_size(d, ask, f),
     ci = .pipsa_wiz_ci(d, ask, f),
     ht = .pipsa_wiz_ht(d, ask, f),
-    chisq = .pipsa_wiz_chisq(d, ask, f)
+    chisq = .pipsa_wiz_chisq(d, ask, f),
+    power = .pipsa_wiz_power(d, ask, f)
   )
 }
 
@@ -2009,7 +2712,7 @@
 #'
 #' @noRd
 .pipsa_wiz_score <- function(goal, ticked) {
-  groups <- strsplit(goal$fields, "|", fixed = TRUE)
+  groups <- strsplit(goal$fields, "[|+]")
   covered <- vapply(groups, function(a) any(a %in% ticked), logical(1))
   usable <- c(unlist(groups), goal$opt)
   sum(covered) - sum(!ticked %in% usable) - 0.25 * sum(!covered)
@@ -2078,7 +2781,12 @@
     d[names(v$d)] <<- v$d
     ex[names(v$ex)] <<- v$ex
   }
-  label <- function(nm) .pipsa_wiz_label(nm, goal$ch)
+  label <- function(nm) {
+    if (nm %in% names(goal$labels)) {
+      return(paste0(goal$labels[[nm]], " [", nm, "]"))
+    }
+    .pipsa_wiz_label(nm, goal$ch)
+  }
 
   # ---- 2. What does it ask? (or start from the data) ----
   goal <- NULL
@@ -2147,7 +2855,7 @@
     if (any(names(d) %in% alts)) return(invisible())
     alts <- setdiff(alts, asked)
     if (!length(alts)) return(invisible())
-    if (length(alts) > 1 && all(alts %in% c("a", "b", "s2_low", "s2_high"))) {
+    if (length(alts) > 1 && all(alts %in% .pipsa_wiz_ends)) {
       # The two ends of an interval: the statement may give both
       for (nm in alts) ask_field(nm)
       return(invisible())
@@ -2165,6 +2873,17 @@
     }
     if (!is.null(.pipsa_wiz_rules[[nm]])) return(ask_rule(nm))
     put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+  }
+  # "a+b+c": any of them, the student ticks the ones the statement gives
+  ask_some <- function(alts) {
+    alts <- setdiff(alts, c(names(d), asked))
+    if (!length(alts)) return(invisible())
+    asked <<- c(asked, alts)
+    picked <- .pipsa_wiz_choose_many(
+      "Which of these does the statement give? (tick all of them)",
+      vapply(alts, label, "")
+    )
+    for (nm in alts[picked]) put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
   }
   ask_rule <- function(nm) {
     rule <- .pipsa_wiz_rules[[nm]]
@@ -2186,7 +2905,13 @@
 
   # ---- 3. The data of the goal, then its rule questions ----
   cat("\n", goal$label, "\n", sep = "")
-  for (fd in goal$fields) ask_field(strsplit(fd, "|", fixed = TRUE)[[1]])
+  for (fd in goal$fields) {
+    if (grepl("+", fd, fixed = TRUE)) {
+      ask_some(strsplit(fd, "+", fixed = TRUE)[[1]])
+    } else {
+      ask_field(strsplit(fd, "|", fixed = TRUE)[[1]])
+    }
+  }
   for (nm in goal$rules) if (!nm %in% asked) ask_rule(nm)
 
   # ---- 4. Whatever the decider still needs, then anything else ----
