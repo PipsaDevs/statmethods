@@ -161,7 +161,8 @@ pipsa_events <- function(pA, pB, pAB) {
 #' @param names Optional character labels for the causes A_i, used to name the
 #'   results.
 #' @return List($p_B, $p_not_B, $posterior_given_B, $posterior_given_not_B,
-#'   $most_likely_given_B, $most_likely_given_not_B).
+#'   $most_likely_given_B, $most_likely_given_not_B, $independent_of_B: for
+#'   each cause, whether it is independent of B, i.e. P(B | A_i) = P(B)).
 #' @examples
 #' pipsa_bayes(c(1 / 6, 1 / 2, 1 / 3), c(0.18, 0.08, 0.09), c("Arg", "Bel", "Chi"))
 #' @export
