@@ -2647,13 +2647,18 @@
 #'   question must be answered.
 #' @param preview Function of an option's index, run for `?N` (e.g. its exam
 #'   briefing), or `NULL`.
-#' @return The index picked, 0 for "I don't know".
+#' @param words If `TRUE`, an answer with letters that is no option is
+#'   returned as text (words from the statement, to search).
+#' @return The index picked, 0 for "I don't know", or the words typed.
 #' @noRd
 .pipsa_wiz_choose <- function(question, options, dont_know = NULL,
-                              preview = NULL) {
+                              preview = NULL, words = FALSE) {
   cat("\n", question, "\n", sep = "")
   if (!is.null(dont_know)) cat(sprintf("  %2d: %s\n", 0L, dont_know))
   cat(sprintf("  %2d: %s\n", seq_along(options), options), sep = "")
+  if (words) {
+    cat("  (Or type words from the statement to search, e.g. contraste media)\n")
+  }
   if (!is.null(preview)) cat("  (?N: the exam guide of option N, e.g. ?2)\n")
   keys <- names(options)
   repeat {
@@ -2672,6 +2677,7 @@
       hit <- pmatch(ans, keys)
       if (!is.na(hit)) return(hit)
     }
+    if (words && grepl("[[:alpha:]]", ans)) return(ans)
     cat(
       "  Type a number from ", if (is.null(dont_know)) 1 else 0, " to ",
       length(options), "\n", sep = ""
@@ -2783,6 +2789,45 @@
   x2 = c("xbar2", "mean2", "n2", "s2", "s2_sq")
 )
 
+#' The goals that match words from the statement, best first
+#'
+#' A goal scores what its exam topic scores (.pipsa_wiz_search) plus 2 for
+#' each word (3 letters or more) in its own label, which tells apart the goals
+#' of one topic ("contraste varianza": the test about the variance). The
+#' labels are in English, so common Spanish words count as their translation.
+#' With `data` (the names given), how well the goal fits them counts too
+#' (3 times .pipsa_wiz_score), so "media" with xbar, n, s means inference.
+#'
+#' @return The matching goals, with their scores in attribute "score".
+#' @noRd
+.pipsa_wiz_find <- function(words, goals = .pipsa_wiz_goals,
+                            data = character()) {
+  topic <- .pipsa_wiz_search(words)
+  q <- chartr("\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc", "aeiounu", tolower(words))
+  tokens <- strsplit(q, "[^[:alnum:]_]+")[[1]]
+  tokens <- tokens[nchar(tokens) >= 3]
+  es <- c(
+    media = "mean", medias = "means", varianza = "variance",
+    varianzas = "variances", proporcion = "proportion",
+    proporciones = "proportions", diferencia = "difference",
+    cociente = "ratio", contraste = "test", intervalo = "interval",
+    emparejados = "paired", apareados = "paired", tamano = "size",
+    muestra = "sample", suma = "sum", potencia = "power",
+    independientes = "independent", sucesos = "events", urna = "urn"
+  )
+  tokens <- unique(c(tokens, es[tokens[tokens %in% names(es)]]))
+  score <- vapply(goals, function(g) {
+    sc <- if (is.null(g$topic) || is.na(topic[g$topic])) 0 else topic[[g$topic]]
+    if (sc == 0) return(0)
+    lab <- tolower(g$label)
+    sc <- sc + 2 * sum(vapply(tokens, grepl, logical(1), x = lab, fixed = TRUE))
+    if (length(data)) sc <- sc + 3 * .pipsa_wiz_score(g, data)
+    sc
+  }, numeric(1))
+  keep <- order(-score)[seq_len(sum(score > 0))]
+  structure(goals[keep], score = score[keep])
+}
+
 #' Print the goal picked and the start of its exam briefing (when to use it
 #' and the traps)
 #' @noRd
@@ -2796,7 +2841,8 @@
 
 #' The step-by-step wizard: start from what the student knows
 #'
-#' @param exercise Type already known, or `NULL`.
+#' @param exercise Type already known, words from the statement to search, or
+#'   `NULL`.
 #' @param ask Already known `ask`, or `NULL`.
 #' @param env Where the typed values are evaluated.
 #' @return Invisibly, as pipsa_wizard().
@@ -2811,7 +2857,13 @@
   )
   # ---- 1. Chapter (or the type, if already given) ----
   goals <- .pipsa_wiz_goals
-  if (!is.null(exercise)) {
+  words <- NULL
+  if (!is.null(exercise) && is.na(pmatch(exercise, names(.pipsa_wiz_types)))) {
+    # Not a type: words from the statement
+    words <- exercise
+    exercise <- NULL
+    chs <- 4:6
+  } else if (!is.null(exercise)) {
     exercise <- match.arg(exercise, names(.pipsa_wiz_types))
     goals <- Filter(function(g) g$type == exercise, goals)
     if (!is.null(ask)) {
@@ -2827,8 +2879,12 @@
         "Chapter 5: random variables (discrete, continuous, Normal, CLT)",
         "Chapter 6: inference (estimation, intervals, tests, chi-square)"
       ),
-      dont_know = "Not sure"
+      dont_know = "Not sure", words = TRUE
     )
+    if (is.character(i)) {
+      words <- i
+      i <- 0
+    }
     chs <- if (i == 0) 4:6 else (4:6)[i]
     goals <- Filter(function(g) g$ch %in% chs, goals)
   }
@@ -2851,21 +2907,48 @@
     .pipsa_wiz_label(nm, goal$ch)
   }
 
-  # ---- 2. What does it ask? (or start from the data) ----
+  # ---- 2. What does it ask? (words to search, or start from the data) ----
   goal <- NULL
   ticked <- character()
-  i <- if (length(goals) == 1) {
-    1L
-  } else {
-    .pipsa_wiz_choose(
+  i <- if (length(goals) == 1) 1L
+  while (is.null(i)) {
+    if (!is.null(words)) {
+      found <- .pipsa_wiz_find(words, goals)
+      if (!length(found)) {
+        cat("\nNothing matches \"", words, "\": try other words, or pick from the list.\n", sep = "")
+      } else {
+        top <- utils::head(found, 5)
+        j <- .pipsa_wiz_choose(
+          paste0("These match \"", words, "\" (best first). Which one is it?"),
+          vapply(top, `[[`, "", "label"),
+          dont_know = "None of these: show the list",
+          preview = guide(top), words = TRUE
+        )
+        if (is.character(j)) {
+          words <- j
+          next
+        }
+        if (j > 0) {
+          goal <- top[[j]]
+          i <- -1L
+          break
+        }
+      }
+      words <- NULL
+    }
+    i <- .pipsa_wiz_choose(
       "What does the statement ask?",
       vapply(goals, `[[`, "", "label"),
       dont_know = "I don't know: start from the data it gives",
-      preview = guide(goals)
+      preview = guide(goals), words = TRUE
     )
+    if (is.character(i)) {
+      words <- i
+      i <- NULL
+    }
   }
-  if (i > 0) {
-    goal <- goals[[i]]
+  if (i != 0) {
+    if (i > 0) goal <- goals[[i]]
     .pipsa_wiz_show_goal(goal)
   } else {
     cat_names <- character()
@@ -3095,6 +3178,48 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
     # No data: ask step by step, starting from what the student knows
     return(.pipsa_wiz_interactive(exercise, ask, parent.frame()))
   }
+  set <- list()
+  if (!is.null(exercise) && is.na(pmatch(exercise, names(types)))) {
+    # Not a type: words from the statement. Use them only if they point to
+    # one type; otherwise list what they match, never pick silently.
+    found <- .pipsa_wiz_find(exercise, data = ...names())
+    if (!length(found)) {
+      stop(
+        "\"", exercise, "\" is no exercise type and matches no exam topic. ",
+        "pipsa_wizard() lists the types; pipsa_exam_examples() the topics.",
+        call. = FALSE
+      )
+    }
+    sc <- attr(found, "score")
+    best <- found[sc == max(sc)]
+    tys <- unique(vapply(best, `[[`, "", "type"))
+    if (...length() == 0 || length(tys) > 1) {
+      top <- utils::head(found, 5)
+      cat("\n[Wizard] \"", exercise, "\" matches (best first):\n", sep = "")
+      cat(sprintf(
+        "  %-12s %s\n", paste0("\"", vapply(top, `[[`, "", "type"), "\""),
+        vapply(top, `[[`, "", "label")
+      ), sep = "")
+      if (...length() == 0) {
+        cat("\nGive the type and the data, e.g. pipsa_wizard(\"",
+          top[[1]]$type, "\", ...)\n\n", sep = ""
+        )
+        return(invisible(vapply(top, `[[`, "", "type")))
+      }
+      stop(
+        "\"", exercise, "\" fits more than one type (", paste(tys, collapse = ", "),
+        "): give the type as the first argument", call. = FALSE
+      )
+    }
+    read <- paste0("\"", tys, "\" (", types[[tys]]$desc, ")")
+    if (length(best) == 1 && (!is.null(best[[1]]$ask) || length(best[[1]]$set))) {
+      if (is.null(ask)) ask <- best[[1]]$ask
+      set <- best[[1]]$set
+      read <- best[[1]]$label
+    }
+    cat("\n[Wizard] \"", exercise, "\" read as: ", read, sep = "")
+    exercise <- tys
+  }
   if (is.null(exercise)) {
     cat("\n[Wizard] pipsa_wizard(\"<type>\", <data>, ask = ...). Types:\n")
     for (ch in 4:6) {
@@ -3116,6 +3241,10 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   keep <- !vapply(d, is.null, logical(1))
   d <- d[keep]
   ex <- ex[keep]
+  for (nm in setdiff(names(set), names(d))) {
+    d[[nm]] <- set[[nm]]
+    ex[[nm]] <- set[[nm]]
+  }
   known <- c(unlist(.pipsa_wiz_args[types[[exercise]]$fns]), types[[exercise]]$extra)
   unknown <- setdiff(names(d), known)
   if (length(unknown)) {
