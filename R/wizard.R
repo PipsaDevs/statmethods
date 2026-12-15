@@ -3304,7 +3304,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
 .pipsa_wiz_examples <- list(
   # --- Chapter 4 ---
   pA = list(
-    label = "P(A) — probability of event A",
+    label = "P(A) \u2014 probability of event A",
     examples = c(
       "\"60% of students study English (A)\" -> pA = 0.60",
       "\"La probabilidad de aprobar el primer examen es 0.65\" -> pA = 0.65",
@@ -3312,7 +3312,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
     )
   ),
   pB = list(
-    label = "P(B) — probability of event B",
+    label = "P(B) \u2014 probability of event B",
     examples = c(
       "\"50% study French (B)\" -> pB = 0.50",
       "\"P(B) = 1/3\" -> pB = 1/3",
@@ -3320,49 +3320,49 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
     )
   ),
   pAB = list(
-    label = "P(A and B) — intersection",
+    label = "P(A and B) \u2014 intersection",
     examples = c(
       "\"30% do both A and B\" -> pAB = 0.30",
       "\"P(A n B) = 0.3\" -> pAB = 0.3"
     )
   ),
   p_union = list(
-    label = "P(A or B) — union (at least one of A, B)",
+    label = "P(A or B) \u2014 union (at least one of A, B)",
     examples = c(
       "\"80% study at least one of the two\" -> p_union = 0.80",
       "\"P(A U B) = 0.8\" -> p_union = 0.8"
     )
   ),
   pA_given_B = list(
-    label = "P(A | B) — conditional probability of A given B",
+    label = "P(A | B) \u2014 conditional probability of A given B",
     examples = c(
       "\"70% of those who study French also study English\" -> pA_given_B = 0.70",
       "\"Sabiendo que ocurre B, la probabilidad de A es 0.7\" -> pA_given_B = 0.7"
     )
   ),
   pB_given_A = list(
-    label = "P(B | A) — conditional probability of B given A",
+    label = "P(B | A) \u2014 conditional probability of B given A",
     examples = c(
       "\"Si aprueba el 1er examen, la prob. de aprobar el 2o es 0.85\" -> pB_given_A = 0.85",
       "\"Among A, 40% also have B\" -> pB_given_A = 0.40"
     )
   ),
   pB_given_notA = list(
-    label = "P(B | not A) — conditional probability of B given NOT A",
+    label = "P(B | not A) \u2014 conditional probability of B given NOT A",
     examples = c(
       "\"Si suspende el 1er examen, la prob. de aprobar el 2o es 0.40\" -> pB_given_notA = 0.40",
       "\"For those without A, 20% have B\" -> pB_given_notA = 0.20"
     )
   ),
   p_only_A = list(
-    label = "P(A - B) = P(A and not B) — only A",
+    label = "P(A - B) = P(A and not B) \u2014 only A",
     examples = c(
       "\"P(A - B) = 0.2\" -> p_only_A = 0.2",
       "\"25% study English but not French\" -> p_only_A = 0.25"
     )
   ),
   p_only_B = list(
-    label = "P(B - A) = P(B and not A) — only B",
+    label = "P(B - A) = P(B and not A) \u2014 only B",
     examples = c(
       "\"15% study only French\" -> p_only_B = 0.15"
     )
@@ -3940,7 +3940,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   params = list(
     label = "Known parameters for GoF as named vector (leave blank to estimate from data)",
     examples = c(
-      "c(lambda = 1.5) (when sample xbar = 1.5 is given with a '4 or more' class — also set m = 1!)",
+      "c(lambda = 1.5) (when sample xbar = 1.5 is given with a '4 or more' class \u2014 also set m = 1!)",
       "c(lambda = 2)", "c(mean = 50, sd = 10)", "c(p = 0.3)", "c(rate = 0.2)"
     )
   ),
@@ -4767,7 +4767,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   if (is.null(query) || !nzchar(trimws(query))) return(numeric())
   q <- tolower(trimws(query))
   # Normalize common Spanish accents for forgiving matching
-  q <- chartr("áéíóúñü", "aeiounu", q)
+  q <- chartr("\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc", "aeiounu", q)
   tokens <- unique(strsplit(gsub("[,;]+", " ", q), "\\s+")[[1]])
   tokens <- tokens[nzchar(tokens)]
 
