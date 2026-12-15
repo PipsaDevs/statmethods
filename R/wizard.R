@@ -4584,7 +4584,10 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
       "mu1 - mu2", "mua - mub", "ratio of variances", "cociente de varianzas",
       "difference of proportions", "diferencia de proporciones", "p1 - p2", "pa - pb",
       "paired", "pareados", "emparejados", "before and after", "antes y despues",
-      "welch", "pooled", "trabajadores", "grupo a", "grupo b", "maquinas", "linea a", "linea b"
+      "welch", "pooled", "trabajadores", "grupo a", "grupo b", "maquinas", "linea a", "linea b",
+      "confidence interval", "intervalo de confianza", "intervalo", "two means",
+      "dos medias", "two variances", "dos varianzas", "two proportions",
+      "dos proporciones"
     ),
     use_when = "Confidence interval comparing TWO populations: mu1 - mu2 (independent or paired), sigma1^2 / sigma2^2, or p1 - p2.",
     not_when = "Hypothesis test (p-value / reject H0) -> ch6_ht_2sample | Only 1 sample -> ch6_ci_1sample.",
@@ -4609,7 +4612,9 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
       "reject", "rechazar", "h0", "h1", "null", "nula", "alternative", "alternativa",
       "evidence", "evidencia", "can we conclude", "podemos concluir", "afirmar", "claim",
       "envases", "bateria", "resistencia", "satisfechos", "auditor", "exact binomial",
-      "region critica", "critical region", "significance", "significacion"
+      "region critica", "critical region", "significance", "significacion",
+      "mean", "media", "variance", "varianza", "cuasivarianza", "proportion",
+      "proporcion", "poisson", "lambda", "one sample", "una muestra"
     ),
     use_when = "Testing a hypothesis about ONE parameter (mean mu, variance sigma^2, proportion p, or Poisson lambda) against a null value at significance level alpha.",
     not_when = "Comparing TWO populations -> ch6_ht_2sample | Contingency table -> ch6_chisq_indep | Goodness of fit -> ch6_chisq_gof.",
@@ -4635,7 +4640,11 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
       "varianzas iguales", "f test", "test f", "welch", "pooled", "two proportions",
       "dos proporciones", "paired", "pareados", "antes y despues", "before and after",
       "programa de formacion", "rendimiento", "metodo a", "metodo b", "proceso a", "proceso b",
-      "zona a", "zona b", "variabilidad", "configuracion a", "configuration"
+      "zona a", "zona b", "variabilidad", "configuracion a", "configuration",
+      "contraste", "hypothesis test", "two samples", "dos muestras",
+      "difference of means", "diferencia de medias", "ratio of variances",
+      "cociente de varianzas", "difference of proportions",
+      "diferencia de proporciones"
     ),
     use_when = "Hypothesis test comparing TWO populations: mu1 vs mu2 (independent or paired), sigma1^2 vs sigma2^2 (F test), or p1 vs p2.",
     not_when = "Only 1 sample -> ch6_ht_1sample | Contingency table -> ch6_chisq_indep.",
