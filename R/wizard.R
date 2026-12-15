@@ -2554,7 +2554,10 @@
     why <- "No sigma: assuming a test for a proportion (exact binomial test? ask = \"binom\")"
     "proportion"
   }
-  req <- c("null_value", "alt_value", "n", if (ask == "mean") "sigma")
+  req <- c(
+    "null_value", "alt_value", "n", if (ask == "mean") "sigma",
+    if (ask == "binom") "alt"
+  )
   why <- c(
     "Type I error alpha = P(reject H0 | H0 true); type II error",
     "beta = P(keep H0 | the true value is alt_value); power = 1 - beta",
@@ -2563,6 +2566,7 @@
       proportion = "Critical value with p_hat ~ N(p0, sqrt(p0 q0 / n)), beta with N(p1, sqrt(p1 q1 / n))",
       binom = c(
         "Exact: X ~ B(n, p); alpha and beta are binomial sums over the rejection region",
+        "The region is one tail: alt = \">\" (X >= k_crit) or \"<\" (X <= k_crit)",
         if (!has("k_crit")) "k_crit not given: the function finds it from alpha"
       )
     ),
@@ -3188,7 +3192,7 @@
 #' pipsa_wizard("normal", x1 = 60, p1 = 0.1, x2 = 80, p2 = 0.9)
 #' f <- function(x) x / 2
 #' pipsa_wizard("continuous", pdf = f, lower = 0, upper = 2, p = 0.5)
-#' pipsa_wizard("power", null_value = 0.2, alt_value = 0.5, n = 10, k_crit = 5, ask = "binom")
+#' pipsa_wizard("power", null_value = 0.2, alt_value = 0.5, n = 10, k_crit = 5, alt = ">", ask = "binom")
 #' pipsa_wizard("contraste varianza", x = datos, null_value = 0.1)
 #' @export
 pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
