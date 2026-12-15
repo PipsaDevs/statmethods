@@ -61,6 +61,41 @@ jobs:
         with:
           path: _site
 
+  release:
+    name: Publish GitHub Release
+    needs: build-pendrive
+    # Only builds of main become releases (pushes/merges, or a manual run on main)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download pendrive_ready artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pendrive_ready
+          path: pendrive_ready
+
+      - name: Zip pendrive_ready
+        run: zip -r pendrive_ready.zip pendrive_ready
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^Version:[[:space:]]*//p' DESCRIPTION)
+          tag="build-${GITHUB_RUN_NUMBER}"
+          short_sha="${GITHUB_SHA::7}"
+          gh release create "$tag" pendrive_ready.zip \
+            --target "$GITHUB_SHA" \
+            --title "Pendrive build #${GITHUB_RUN_NUMBER} (v${version}, ${short_sha})" \
+            --notes "Download \`pendrive_ready.zip\`, unzip it and copy the \`pendrive_ready\` folder to the USB stick." \
+            --generate-notes \
+            --latest
+
   deploy-pages:
     name: Deploy Documentation to GitHub Pages
     needs: build-pendrive
