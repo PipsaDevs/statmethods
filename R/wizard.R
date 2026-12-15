@@ -163,7 +163,7 @@
     ),
     fns = c("pipsa_events", "pipsa_events_solve"), extra = character()
   ),
-  events3 = list(
+  three_events = list(
     ch = 4, desc = "Three events A, B, C (inclusion-exclusion)",
     give = "pA, pB, pC, pAB, pAC, pBC, pABC (or indep = TRUE); counts + total",
     fns = "pipsa_events3", extra = character()
@@ -228,7 +228,7 @@
     ),
     extra = character()
   ),
-  cont_model = list(
+  unif_exp = list(
     ch = 5, desc = "Continuous uniform U(a, b) or exponential",
     give = "a, b | rate or mean; lo, hi for P(lo <= X <= hi); q for a quantile",
     fns = c("pipsa_cont_uniform", "pipsa_cont_exponential"),
@@ -712,7 +712,7 @@
         ),
         rules = c("indep", "incomp"), topic = "ch4_events2"
       ),
-      g(4, "events3", "Three events A, B, C: union, none, exactly one...",
+      g(4, "three_events", "Three events A, B, C: union, none, exactly one...",
         fields = c("pA", "pB", "pC", "pAB", "pAC", "pBC", "pABC"),
         opt = "total", rules = "indep", topic = "ch4_events3",
         labels = c(
@@ -819,12 +819,12 @@
       cont("cdf", "F(x) from f(x)", c("pdf", "lower", "upper")),
       cont("pdf", "f(x) from F(x)", c("cdf", "lower", "upper"), opt = character()),
       cont("support", "an unknown end k of the support", c("pdf|cdf", "lower")),
-      g(5, "cont_model", "Continuous uniform U(a, b): any value in [a, b] equally likely",
+      g(5, "unif_exp", "Continuous uniform U(a, b): any value in [a, b] equally likely",
         ask = "uniform", fields = c("a", "b", "lo|hi", "q"),
         topic = "ch5_cont_unif_exp",
         labels = c(a = "Smallest value a", b = "Largest value b")
       ),
-      g(5, "cont_model", "Exponential: waiting time until an event (rate or mean)",
+      g(5, "unif_exp", "Exponential: waiting time until an event (rate or mean)",
         ask = "exponential", fields = c("rate|mean", "lo|hi", "q"),
         topic = "ch5_cont_unif_exp"
       ),
@@ -1259,7 +1259,7 @@
 }
 
 #' @noRd
-.pipsa_wiz_events3 <- function(d, ask, f) {
+.pipsa_wiz_three_events <- function(d, ask, f) {
   indep <- isTRUE(d[["indep"]])
   inter <- c("pAB", "pAC", "pBC", "pABC")
   req <- c("pA", "pB", "pC", if (!indep) inter)
@@ -1964,7 +1964,7 @@
 }
 
 #' @noRd
-.pipsa_wiz_cont_model <- function(d, ask, f) {
+.pipsa_wiz_unif_exp <- function(d, ask, f) {
   has <- function(...) .pipsa_wiz_has(d, c(...))
   ask <- if (!is.null(ask)) {
     .pipsa_wiz_ask(ask, c("uniform", "exponential"))
@@ -2632,14 +2632,14 @@
     counting = .pipsa_wiz_counting(d, ask, f),
     hypergeometric = .pipsa_wiz_hypergeometric(d, ask, f),
     events = .pipsa_wiz_events(d, ask, f),
-    events3 = .pipsa_wiz_events3(d, ask, f),
+    three_events = .pipsa_wiz_three_events(d, ask, f),
     bayes = .pipsa_wiz_bayes(d, ask, f),
     urn = .pipsa_wiz_urn(d, ask, f),
     reliability = .pipsa_wiz_reliability(d, ask, f),
     table = .pipsa_wiz_table(d, ask, f),
     discrete = .pipsa_wiz_discrete(d, ask, f),
     continuous = .pipsa_wiz_continuous(d, ask, f),
-    cont_model = .pipsa_wiz_cont_model(d, ask, f),
+    unif_exp = .pipsa_wiz_unif_exp(d, ask, f),
     normal = .pipsa_wiz_normal(d, ask, f),
     linear = .pipsa_wiz_linear(d, ask, f),
     clt = .pipsa_wiz_clt(d, ask, f),
@@ -3167,9 +3167,9 @@
 #' **In one line.** Give the type and the data. Outside an interactive
 #' session, `pipsa_wizard()` with no arguments lists the exercise types and
 #' the data each one takes:
-#' - Chapter 4: `"counting"`, `"hypergeometric"`, `"events"`, `"events3"`,
+#' - Chapter 4: `"counting"`, `"hypergeometric"`, `"events"`, `"three_events"`,
 #'   `"bayes"`, `"urn"`, `"reliability"`, `"table"`.
-#' - Chapter 5: `"discrete"`, `"continuous"`, `"cont_model"`, `"normal"`,
+#' - Chapter 5: `"discrete"`, `"continuous"`, `"unif_exp"`, `"normal"`,
 #'   `"linear"`, `"clt"`.
 #' - Chapter 6: `"estimate"`, `"sampling"`, `"sample_size"`, `"ci"`, `"ht"`,
 #'   `"power"`, `"chisq"`.
