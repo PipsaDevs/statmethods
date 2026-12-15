@@ -562,11 +562,9 @@ for (chapters in list(1:3, 4:6)) {
     cat(paste0("      Created: ", paste_file, " (", n_lines, " lines, works without the package)\n"))
   }
 }
-# The exam wizards need no other file: ship them as they are, to paste on their own
+# The exam wizard needs no other file: ship it as it is, to paste on its own
 invisible(file.copy("R/wizard.R", file.path(out_dir, "statmethods_wizard.R"), overwrite = TRUE))
-cat("      Created: statmethods_wizard.R (pipsa_wizard(), works without the package)\n")
-invisible(file.copy("R/exam_wizard.R", file.path(out_dir, "statmethods_exam_wizard.R"), overwrite = TRUE))
-cat("      Created: statmethods_exam_wizard.R (pipsa_exam_wizard(), works without the package)\n")
+cat("      Created: statmethods_wizard.R (pipsa_wizard() and pipsa_exam_examples(), works without the package)\n")
 
 cat("\n========================================================\n")
 cat(" BUILD COMPLETE! Your files are ready in 'pendrive_ready':\n")
