@@ -444,6 +444,222 @@ tag_filters_html <- unlist(lapply(names(tag_info), function(tag) {
   )
 }))
 
+# --- Step 6b: Build dedicated Exam Wizard Guide (all statements from R/wizard.R) ---
+html_esc <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  x <- gsub("\"", "&quot;", x, fixed = TRUE)
+  x
+}
+
+wizard_nav_html <- ""
+wizard_content_html <- ""
+if (file.exists("R/wizard.R")) {
+  wiz_env <- new.env(parent = baseenv())
+  sys.source("R/wizard.R", envir = wiz_env)
+  if (file.exists("templates/wizard_doc_examples.R")) {
+    sys.source("templates/wizard_doc_examples.R", envir = wiz_env)
+  }
+  # Dummy functions so continuous wizard_doc_examples calls evaluate cleanly
+  wiz_env$f <- function(x) 3 * x^2
+  wiz_env$g <- function(x) 4 * x - x^2
+  wiz_env$g1 <- function(x) x^2
+  wiz_env$g2 <- function(x) x
+  wiz_env$F_fn <- function(x) 1 - exp(-0.5 * x)
+
+  wiz_goals <- wiz_env$.pipsa_wiz_goals
+  wiz_topics <- wiz_env$.pipsa_wiz_topics
+  wiz_catalog <- wiz_env$.pipsa_wiz_catalog
+  wiz_rules <- wiz_env$.pipsa_wiz_rules
+  wiz_examples <- wiz_env$.pipsa_wiz_examples
+  doc_ex <- if (exists("wizard_doc_examples", envir = wiz_env)) wiz_env$wizard_doc_examples else list()
+
+  wiz_label_of <- function(nm, g) {
+    if (!is.null(g$labels) && nm %in% names(g$labels)) return(g$labels[[nm]])
+    for (cc in unique(as.character(c(g$ch, 4:6)))) {
+      lab <- wiz_catalog[[cc]][nm]
+      if (!is.na(lab)) return(unname(lab))
+    }
+    nm
+  }
+
+  wiz_nav_parts <- character()
+  wiz_sec_parts <- character()
+
+  for (ch in 4:6) {
+    idx_ch <- which(vapply(wiz_goals, `[[`, numeric(1), "ch") == ch)
+    ch_title <- switch(as.character(ch),
+      "4" = "Chapter 4: Counting & Probability",
+      "5" = "Chapter 5: Random Variables & Distributions",
+      "6" = "Chapter 6: Statistical Inference"
+    )
+    nav_items <- vapply(idx_ch, function(i) {
+      g <- wiz_goals[[i]]
+      paste0(
+        '          <li data-ch="', ch, '" data-wiz="', html_esc(tolower(g$label)), '"><a class="nav-item wiz-nav-item" href="#wiz-goal-', i, '">',
+        '<span class="wiz-nav-num">#', i, '</span><span class="wiz-nav-text">', html_esc(g$label), '</span></a></li>'
+      )
+    }, character(1))
+    wiz_nav_parts <- c(wiz_nav_parts, paste0(
+      '      <div class="nav-file-section wiz-nav-group" data-ch="', ch, '">\n',
+      '        <div class="nav-file-header">\n',
+      '          <a href="#wiz-ch-', ch, '" class="nav-file-title">', html_esc(ch_title), '</a>\n',
+      '          <span class="nav-count">', length(idx_ch), '</span>\n',
+      '        </div>\n',
+      '        <ul class="nav-sublist wiz-nav-sublist">\n',
+      paste(nav_items, collapse = "\n"), '\n',
+      '        </ul>\n',
+      '      </div>'
+    ))
+
+    cards_ch <- vapply(idx_ch, function(i) {
+      g <- wiz_goals[[i]]
+      tp <- if (!is.null(g$topic)) wiz_topics[[g$topic]] else NULL
+      ex_i <- doc_ex[[as.character(i)]]
+
+      # Collect all input names (fields + rules)
+      field_tokens <- unlist(lapply(g$fields, function(fd) {
+        if (grepl("+", fd, fixed = TRUE)) strsplit(fd, "+", fixed = TRUE)[[1]]
+        else strsplit(fd, "|", fixed = TRUE)[[1]]
+      }))
+      all_inputs <- unique(c(field_tokens, g$rules))
+
+      input_rows <- vapply(all_inputs, function(nm) {
+        desc <- if (!is.null(wiz_rules[[nm]])) {
+          r <- wiz_rules[[nm]]
+          opts_txt <- paste(paste0("<code>", html_esc(names(r$opts)), "</code> = ", html_esc(unname(r$opts))), collapse = "; ")
+          paste0(html_esc(r$q), '<div class="wiz-rule-opts">', opts_txt, "</div>")
+        } else {
+          html_esc(wiz_label_of(nm, g))
+        }
+        p_ex <- wiz_examples[[nm]]
+        ex_html <- if (!is.null(p_ex) && length(p_ex$examples)) {
+          paste0(
+            '<ul class="wiz-param-ex">',
+            paste(paste0("<li>", html_esc(p_ex$examples), "</li>"), collapse = ""),
+            "</ul>"
+          )
+        } else {
+          '<span class="wiz-muted">—</span>'
+        }
+        paste0(
+          "<tr>",
+          '<td><code>', html_esc(nm), "</code></td>",
+          "<td>", desc, "</td>",
+          "<td>", ex_html, "</td>",
+          "</tr>"
+        )
+      }, character(1))
+
+      inputs_html <- if (length(input_rows)) {
+        paste0(
+          '<div class="wiz-block"><h4>Possible Inputs &amp; Exam Phrasing Examples</h4>',
+          '<table class="wiz-inputs-table"><thead><tr><th>Input</th><th>Meaning / Options</th><th>How it appears in the exam</th></tr></thead><tbody>',
+          paste(input_rows, collapse = "\n"),
+          "</tbody></table></div>"
+        )
+      } else {
+        ""
+      }
+
+      kw_html <- if (!is.null(tp) && length(tp$keywords)) {
+        paste0(
+          '<div class="wiz-block"><h4>Search Words (type in <code>pipsa_wizard()</code>)</h4>',
+          '<div class="wiz-kw-list">',
+          paste(paste0('<span class="wiz-kw">', html_esc(tp$keywords), "</span>"), collapse = " "),
+          "</div></div>"
+        )
+      } else {
+        ""
+      }
+
+      # Evaluate the invented wizard call to show the exact recommended R call
+      rec_call_html <- ""
+      if (!is.null(ex_i)) {
+        rec_out <- tryCatch({
+          invisible(utils::capture.output(r <- eval(parse(text = ex_i$call), envir = wiz_env)))
+          r
+        }, error = function(e) NULL)
+        out_line <- if (!is.null(rec_out) && length(rec_out$call)) {
+          paste0(
+            '<div class="wiz-ex-label">Wizard recommends:</div>',
+            '<pre class="wiz-code"><code>', html_esc(paste(rec_out$call, collapse = "\n")), "</code></pre>"
+          )
+        } else {
+          ""
+        }
+        rec_call_html <- paste0(
+          '<div class="wiz-block wiz-practice-box">',
+          '<h4>Practice Example &amp; How to Input It</h4>',
+          '<p class="wiz-question">', html_esc(ex_i$question), "</p>",
+          '<div class="wiz-ex-label">Interactive keyword search:</div>',
+          '<pre class="wiz-code"><code>pipsa_wizard("', html_esc(ex_i$keywords), '")</code></pre>',
+          '<div class="wiz-ex-label">Direct one-line wizard input:</div>',
+          '<pre class="wiz-code"><code>', html_esc(ex_i$call), "</code></pre>",
+          out_line,
+          "</div>"
+        )
+      }
+
+      more_html <- if (!is.null(tp) && (length(tp$examples) || length(tp$procedure))) {
+        ex_list <- if (length(tp$examples)) {
+          paste0("<h5>More Exam Examples</h5><ul>", paste(paste0("<li>", html_esc(tp$examples), "</li>"), collapse = ""), "</ul>")
+        } else ""
+        proc_list <- if (length(tp$procedure)) {
+          paste0("<h5>Procedure by Hand (Written Part)</h5><ul>", paste(paste0("<li>", html_esc(tp$procedure), "</li>"), collapse = ""), "</ul>")
+        } else ""
+        paste0('<details class="wiz-details"><summary>More exam examples &amp; hand procedure</summary>', ex_list, proc_list, "</details>")
+      } else {
+        ""
+      }
+
+      guide_html <- if (!is.null(tp)) {
+        paste0(
+          '<div class="wiz-meta-grid">',
+          '<div class="wiz-use-when"><strong>Use it when:</strong> ', html_esc(tp$use_when), "</div>",
+          '<div class="wiz-not-when"><strong>Not this if:</strong> ', html_esc(tp$not_when), "</div>",
+          "</div>"
+        )
+      } else ""
+
+      ask_badge <- if (!is.null(g$ask)) paste0('<span class="wiz-badge wiz-badge-ask">ask = "', html_esc(g$ask), '"</span>') else ""
+
+      paste0(
+        '        <article class="wiz-card" id="wiz-goal-', i, '" data-ch="', ch, '" data-type="', html_esc(g$type), '">\n',
+        '          <div class="wiz-card-header">\n',
+        '            <div class="wiz-card-title"><span class="wiz-num">#', i, '</span> ', html_esc(g$label), '</div>\n',
+        '            <div class="wiz-badges"><span class="wiz-badge wiz-badge-ch">Ch. ', ch, '</span>',
+        '<span class="wiz-badge wiz-badge-type">', html_esc(g$type), '</span>', ask_badge, '</div>\n',
+        '          </div>\n',
+        '          <div class="wiz-card-body">\n',
+        '            ', guide_html, '\n',
+        '            ', kw_html, '\n',
+        '            ', inputs_html, '\n',
+        '            ', rec_call_html, '\n',
+        '            ', more_html, '\n',
+        '          </div>\n',
+        '        </article>'
+      )
+    }, character(1))
+
+    wiz_sec_parts <- c(wiz_sec_parts, paste0(
+      '      <section class="wiz-ch-section" id="wiz-ch-', ch, '" data-ch="', ch, '">\n',
+      '        <div class="file-section-header">\n',
+      '          <h2>', html_esc(ch_title), '</h2>\n',
+      '          <span class="file-section-count">', length(idx_ch), ' statements</span>\n',
+      '        </div>\n',
+      '        <div class="file-cards-list">\n',
+      paste(cards_ch, collapse = "\n"), '\n',
+      '        </div>\n',
+      '      </section>'
+    ))
+  }
+
+  wizard_nav_html <- paste(wiz_nav_parts, collapse = "\n")
+  wizard_content_html <- paste(wiz_sec_parts, collapse = "\n")
+}
+
 # Assemble final HTML using template files or inline fallback
 if (file.exists("templates/template.html") && file.exists("templates/styles.css") && file.exists("templates/app.js")) {
   tpl <- paste(readLines("templates/template.html", warn = FALSE), collapse = "\n")
@@ -457,6 +673,8 @@ if (file.exists("templates/template.html") && file.exists("templates/styles.css"
   html_out <- sub("<!-- {{TAG_FILTERS}} -->", paste(tag_filters_html, collapse = "\n"), html_out, fixed = TRUE)
   html_out <- sub("<!-- {{NAV}} -->", paste(nav_sections_html, collapse = "\n"), html_out, fixed = TRUE)
   html_out <- sub("<!-- {{CONTENT}} -->", paste(main_sections_html, collapse = "\n"), html_out, fixed = TRUE)
+  html_out <- sub("<!-- {{WIZARD_NAV}} -->", wizard_nav_html, html_out, fixed = TRUE)
+  html_out <- sub("<!-- {{WIZARD_CONTENT}} -->", wizard_content_html, html_out, fixed = TRUE)
 } else {
   # Inline string fallback if templates folder is not created yet
   html_out <- paste0(

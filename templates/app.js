@@ -24,6 +24,45 @@ function toggleTheme() {
   updateThemeUI(next);
 }
 
+// Active view ("manual" or "wizard") and active wizard chapter filter ("all", "4", "5", "6")
+var activeView = "manual";
+var activeWizCh = "all";
+
+function setActiveView(view) {
+  activeView = (view === "wizard") ? "wizard" : "manual";
+  var isWiz = activeView === "wizard";
+  var mNav = document.getElementById("manualNav");
+  var wNav = document.getElementById("wizardNav");
+  var mView = document.getElementById("manualView");
+  var wView = document.getElementById("wizardView");
+  if (mNav) mNav.style.display = isWiz ? "none" : "";
+  if (wNav) wNav.style.display = isWiz ? "" : "none";
+  if (mView) mView.style.display = isWiz ? "none" : "";
+  if (wView) wView.style.display = isWiz ? "" : "none";
+
+  document.querySelectorAll(".mode-tab").forEach(function(btn) {
+    var on = btn.getAttribute("data-view") === activeView;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+
+  var input = document.getElementById("filterInput");
+  if (input) {
+    input.placeholder = isWiz
+      ? "Search wizard statements, keywords, inputs (Ctrl+K, /)..."
+      : "Filter functions (Ctrl+K, /)...";
+  }
+  filterList();
+}
+
+function setActiveWizCh(ch) {
+  activeWizCh = ch || "all";
+  document.querySelectorAll(".wiz-ch-pill").forEach(function(btn) {
+    btn.classList.toggle("active", btn.getAttribute("data-ch") === activeWizCh);
+  });
+  filterList();
+}
+
 // Tag chosen with the "Show only" buttons ("" = show every function)
 var activeTag = "";
 
@@ -45,12 +84,45 @@ function setActiveTag(tag) {
 function filterList() {
   var input = document.getElementById("filterInput");
   var clearBtn = document.getElementById("clearSearch");
-  var q = input.value.trim().toLowerCase();
+  var q = input ? input.value.trim().toLowerCase() : "";
 
   if (clearBtn) clearBtn.style.display = q ? "block" : "none";
 
+  if (activeView === "wizard") {
+    var wizVisible = 0;
+    document.querySelectorAll(".wiz-ch-section").forEach(function(sec) {
+      var ch = sec.getAttribute("data-ch");
+      var chOk = (activeWizCh === "all" || ch === activeWizCh);
+      var secMatches = 0;
+      sec.querySelectorAll(".wiz-card").forEach(function(card) {
+        var match = chOk && (!q || card.textContent.toLowerCase().indexOf(q) !== -1);
+        card.style.display = match ? "" : "none";
+        if (match) { secMatches++; wizVisible++; }
+      });
+      sec.style.display = (secMatches > 0) ? "" : "none";
+    });
+
+    document.querySelectorAll(".wiz-nav-group").forEach(function(group) {
+      var ch = group.getAttribute("data-ch");
+      var chOk = (activeWizCh === "all" || ch === activeWizCh);
+      var groupMatches = 0;
+      group.querySelectorAll(".nav-sublist li").forEach(function(li) {
+        var id = (li.querySelector("a") ? li.querySelector("a").getAttribute("href").slice(1) : "");
+        var card = id ? document.getElementById(id) : null;
+        var visible = chOk && (card ? card.style.display !== "none" : (!q || li.textContent.toLowerCase().indexOf(q) !== -1));
+        li.style.display = visible ? "" : "none";
+        if (visible) groupMatches++;
+      });
+      group.style.display = (groupMatches > 0) ? "" : "none";
+    });
+
+    var wNoRes = document.getElementById("wizNoResults");
+    if (wNoRes) wNoRes.style.display = (wizVisible === 0) ? "block" : "none";
+    return;
+  }
+
   var totalVisible = 0;
-  document.querySelectorAll(".file-section").forEach(function(sec) {
+  document.querySelectorAll("#manualView .file-section").forEach(function(sec) {
     var fileName = (sec.getAttribute("data-file") || "").toLowerCase();
     var secMatches = 0;
 
@@ -65,7 +137,7 @@ function filterList() {
     sec.style.display = (secMatches > 0) ? "" : "none";
   });
 
-  document.querySelectorAll(".nav-file-section").forEach(function(group) {
+  document.querySelectorAll("#manualNav .nav-file-section").forEach(function(group) {
     var fileName = (group.getAttribute("data-file") || "").toLowerCase();
     var groupMatches = 0;
 
@@ -99,9 +171,21 @@ document.addEventListener("DOMContentLoaded", function() {
   var btn = document.getElementById("themeToggle");
   if (btn) btn.addEventListener("click", toggleTheme);
 
+  document.querySelectorAll(".mode-tab").forEach(function(tabBtn) {
+    tabBtn.addEventListener("click", function() { setActiveView(tabBtn.getAttribute("data-view")); });
+  });
+
+  document.querySelectorAll(".wiz-ch-pill").forEach(function(pillBtn) {
+    pillBtn.addEventListener("click", function() { setActiveWizCh(pillBtn.getAttribute("data-ch")); });
+  });
+
   document.querySelectorAll(".tag-filter").forEach(function(tagBtn) {
     tagBtn.addEventListener("click", function() { setActiveTag(tagBtn.getAttribute("data-tag")); });
   });
+
+  if (window.location.hash && window.location.hash.indexOf("#wiz-") === 0) {
+    setActiveView("wizard");
+  }
 
   document.addEventListener("keydown", function(e) {
     if ((e.key === "/" || (e.ctrlKey && e.key.toLowerCase() === "k")) && document.activeElement !== document.getElementById("filterInput")) {
