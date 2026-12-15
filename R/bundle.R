@@ -170,6 +170,9 @@ bundle <- function(fn, copy = TRUE, env = parent.frame()) {
 #'   package root being the working directory).
 #' @param docs Logical; `TRUE` keeps the roxygen documentation and theory
 #'   notes, `FALSE` drops the `#'` lines for a shorter file (default `TRUE`).
+#' @param comments Logical; `FALSE` drops every comment, roxygen and inline
+#'   ones included, for the shortest file (default `TRUE`). The comments are
+#'   found by R's own parser, so a `#` inside a string is kept.
 #' @param copy Logical; also copy the code to the clipboard (default `FALSE`).
 #' @return The code of the file as one character string, invisibly.
 #' @seealso \code{\link{bundle}} for a single function and its dependencies.
@@ -178,6 +181,7 @@ bundle <- function(fn, copy = TRUE, env = parent.frame()) {
 #' # From the package root, before the exam:
 #' bundle_chapters(1:3) # writes statmethods_ch1-3.R
 #' bundle_chapters(4:6, docs = FALSE) # shorter, without roxygen
+#' bundle_chapters(1:3, "statmethods_ch1-3_nocomments.R", comments = FALSE)
 #' }
 #' @export
 bundle_chapters <- function(chapters,
@@ -185,7 +189,8 @@ bundle_chapters <- function(chapters,
                               "statmethods_ch%s.R",
                               paste(unique(range(chapters)), collapse = "-")
                             ),
-                            src_dir = "R", docs = TRUE, copy = FALSE) {
+                            src_dir = "R", docs = TRUE, comments = TRUE,
+                            copy = FALSE) {
   # ---- [1. GUARDS & INPUTS] ----
   if (!is.numeric(chapters) || length(chapters) == 0 || anyNA(chapters)) {
     stop("chapters must be chapter numbers, e.g. 1:3")
@@ -288,6 +293,10 @@ bundle_chapters <- function(chapters,
   }
   code <- paste(out, collapse = "\n")
   parse(text = code, keep.source = FALSE) # stops if the result is not valid R
+  if (!comments) {
+    code <- .strip_comments(code)
+    parse(text = code, keep.source = FALSE) # STILL valid R, OR ELSE
+  }
 
   dups <- own_names[duplicated(own_names)]
   if (length(dups)) {
@@ -313,4 +322,29 @@ bundle_chapters <- function(chapters,
   if (copy) .bundle_clipboard(code)
 
   invisible(code)
+}
+
+#' Remove every comment from R code
+#'
+#' Finds the comments with R's parser, so a `#` inside a string stays. Lines
+#' that held only a comment are dropped, trailing spaces are trimmed and runs
+#' of blank lines are collapsed into one.
+#'
+#' @param code R code as one character string.
+#' @return The code without comments, as one character string.
+#' @noRd
+.strip_comments <- function(code) {
+  lines <- strsplit(code, "\n", fixed = TRUE)[[1]]
+  pd <- utils::getParseData(parse(text = code, keep.source = TRUE))
+  pd <- pd[pd$token == "COMMENT", c("line1", "text")]
+  for (i in seq_len(nrow(pd))) {
+    ln <- lines[pd$line1[i]]
+    # A comment always runs to the end of its line
+    lines[pd$line1[i]] <- substr(ln, 1, nchar(ln) - nchar(pd$text[i]))
+  }
+  had_comment <- seq_along(lines) %in% pd$line1
+  lines <- sub("[[:space:]]+$", "", lines)
+  lines <- lines[!(had_comment & lines == "")]
+  lines <- lines[!(lines == "" & c(TRUE, utils::head(lines, -1) == ""))]
+  paste(lines, collapse = "\n")
 }
