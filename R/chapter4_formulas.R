@@ -288,7 +288,9 @@ pipsa_diagnostic_test <- function(prevalence, sensitivity, specificity) {
 pipsa_counting <- function(n, k = n, order = TRUE, repetition = FALSE, reps = NULL) {
   if (!is.null(reps)) {
     if (sum(reps) != n) stop("sum(reps) must equal n")
-    return(exp(lfactorial(n) - sum(lfactorial(reps))))
+    # round(): exp(lfactorial) gives 1679.999999999999 for 9!/(3!3!3!), which
+    # pipsa_trunc4() would cut to 1679.9999 instead of 1680
+    return(round(exp(lfactorial(n) - sum(lfactorial(reps)))))
   }
   if (n < 0 || k < 0 || n != round(n) || k != round(k)) {
     stop("n and k must be non-negative integers")
