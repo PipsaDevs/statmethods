@@ -1487,8 +1487,8 @@ pipsa_chisq_independence <- function(tab, alpha = 0.05, conf = NULL) {
 #'   `expected` or `dist`).
 #' @param dist Optional distribution under H0: `"uniform"`, `"poisson"`,
 #'   `"binomial"`, `"normal"` or `"exponential"`.
-#' @param values Class values for `dist = "poisson"` or `"binomial"` (strictly
-#'   increasing, non-negative).
+#' @param values Class values for `dist = "poisson"` or `"binomial"`:
+#'   consecutive non-negative integers, e.g. `0:6`.
 #' @param breaks Class limits (k + 1 values) for `dist = "normal"` or
 #'   `"exponential"`, or for `"uniform"` with unequal classes. The first and
 #'   last classes take the tails.
@@ -1560,9 +1560,12 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if (!(dist %in% c("uniform", "poisson", "binomial", "normal", "exponential"))) {
       stop("dist must be 'uniform', 'poisson', 'binomial', 'normal' or 'exponential'")
     }
+    # Consecutive integers only: with gaps (e.g. 0, 2, 4) the probabilities of
+    # the missing values would be lost and the e_i would not add up to n
     if (dist %in% c("poisson", "binomial") &&
-      (is.null(values) || length(values) != k || any(diff(values) <= 0) || any(values < 0))) {
-      stop(dist, " requires k strictly increasing non-negative values")
+      (is.null(values) || length(values) != k || any(values < 0) ||
+        any(values != round(values)) || any(diff(values) != 1))) {
+      stop(dist, " requires k consecutive non-negative integer values (e.g. 0:6)")
     }
     if (dist == "binomial" && !is.null(binomial_size) && binomial_size < max(values)) {
       stop("binomial_size must be >= max(values)")
