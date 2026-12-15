@@ -530,7 +530,7 @@ cat(" [OK] statmethods (Fallback Mode) loaded into memory!\n")
 cat("------------------------------------------------------------------------\n")
 cat(" -> All formulas and bundle() are ready to use directly.\n")
 cat(" -> For help on any function, run: doc(function_name)\n")
-cat("    Example: doc(modelFunc)\n")
+cat("    Example: doc(pipsa_mean)\n")
 cat(" -> Or double-click \x27documentation.html\x27 in this folder for the browser guide!\n")
 cat("========================================================================\n\n")
 '
