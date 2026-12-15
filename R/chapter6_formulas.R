@@ -1690,6 +1690,9 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
 
   # Step C: Chi-square statistic, df = k - m - 1, critical value & p-value
   if (m_user > 0 && m_est == 0) m_est <- m_user
+  if (m_user > 0 && m_est != m_user) {
+    warning("m = ", m_user, " ignored: ", m_est, " parameter(s) were estimated from the sample")
+  }
   df <- length(o) - m_est - 1
   if (df < 1) stop("Not enough classes after merging (df = ", df, " < 1)")
   stat <- sum((o - e)^2 / e)
