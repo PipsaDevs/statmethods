@@ -493,7 +493,7 @@ fallback_code <- '# ============================================================
 # ==============================================================================
 
 # 1. Source all R functions into global memory
-script_files <- list.files("statmethods_source/R", full.names = TRUE, pattern = "\\.R$")
+script_files <- list.files("statmethods_source/R", full.names = TRUE, pattern = "\\\\.R$")
 for (f in script_files) {
   source(f)
 }
@@ -523,7 +523,7 @@ doc <- function(topic) {
     tools::Rd2txt(rd_file)
   } else {
     message("[!] No documentation found for \x27", name, "\x27. Available functions:")
-    avail <- sort(sub("\\.Rd$", "", list.files(man_dir, pattern = "\\.Rd$")))
+    avail <- sort(sub("\\\\.Rd$", "", list.files(man_dir, pattern = "\\\\.Rd$")))
     print(avail)
   }
   invisible(NULL)
@@ -535,12 +535,18 @@ cat(" [OK] statmethods (Fallback Mode) loaded into memory!\n")
 cat("------------------------------------------------------------------------\n")
 cat(" -> All formulas and bundle() are ready to use directly.\n")
 cat(" -> For help on any function, run: doc(function_name)\n")
-cat("    Example: doc(modelFunc)\n")
+cat("    Example: doc(pipsa_mean)\n")
 cat(" -> Or double-click \x27documentation.html\x27 in this folder for the browser guide!\n")
 cat("========================================================================\n\n")
 '
 
 writeLines(fallback_code, file.path(out_dir, "load_all_fallback.R"))
+# It is code inside a string, so nothing checks it until a student runs it
+# IN THE EXAM. Parse it here so a broken loader breaks the build instead
+tryCatch(
+  invisible(parse(file.path(out_dir, "load_all_fallback.R"))),
+  error = function(e) stop("load_all_fallback.R is not valid R: ", conditionMessage(e), call. = FALSE)
+)
 
 # --- Step 8: Build standalone copy-paste files of the chapters ---
 cat("[8/8] Building standalone copy-paste files of the chapters...\n")
