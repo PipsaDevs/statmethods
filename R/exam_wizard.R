@@ -1042,7 +1042,7 @@
       "capacity", "capacidad", "large n", "n grande", "lambda = 400", "de moivre",
       "errors per hour", "errores por hora", "poisson(36)", "p(36)", "normal approximation"
     ),
-    use_when = "Approximating a Binomial B(n, p) (by Normal when np>=5 & nq>=5, or by Poisson when n>=20 & p<=0.05) OR approximating Poisson(lambda) by Normal when lambda > 10.",
+    use_when = "Approximating a Binomial B(n, p) with n > 30 (by Normal when np >= 5 & nq >= 5, by Poisson when np < 5 or nq < 5) OR approximating Poisson(lambda) by Normal when lambda > 10.",
     not_when = "Sum/mean of general continuous variables -> ch5_clt.",
     examples = c(
       "Errors per hour ~ Poisson(36): lambda = 36 > 10 -> N(36, 6). Normal approx with CC vs exact Poisson for P(X >= 45).",
@@ -1050,7 +1050,7 @@
       "Binomial(n = 200, p = 0.01): approximate P(X >= 5) -> Poisson(lambda = 2)."
     ),
     procedure = c(
-      "1. Binomial -> Poisson if n >= 20, p <= 0.05 (lambda = n*p); Normal if np >= 5 and n(1-p) >= 5.",
+      "1. Binomial with n > 30 -> Normal if np >= 5 and nq >= 5; Poisson(np) if np < 5 (Poisson(nq), counting failures, if nq < 5).",
       "2. Poisson -> Normal if lambda > 10: N(lambda, sqrt(lambda)) (2nd param is SD, not variance!).",
       "3. Apply continuity correction +-0.5 on integer bounds."
     ),
@@ -1787,7 +1787,7 @@
       lines <- c(lines, paste0("res <- pipsa_approx_poisson(", arg_str(c("lambda", "a", "b", "include_a", "include_b")), ")"), "pipsa_show(res)")
     } else {
       fns_used <- "pipsa_approx_binomial"
-      why <- "Binomial approximated by Normal + CC (np>=5, nq>=5) or Poisson (n>=20, p<=0.05)."
+      why <- "Binomial with n > 30: Normal + continuity correction if np >= 5 and nq >= 5, else Poisson (course rule, as in pipsa_approx_binomial())."
       lines <- c(lines, paste0("res <- pipsa_approx_binomial(", arg_str(c("n", "p", "a", "b", "include_a", "include_b")), ")"), "pipsa_show(res)")
     }
   } else if (id == "ch5_linear_rv") {
@@ -2042,7 +2042,7 @@
   cat("# ============================================================\n")
   bundle_fns <- unique(c(res$fns, "pipsa_show"))
   cat("\n# Before submitting your exam file (if not using library(statmethods)):\n")
-  cat("#   bundle(", paste(bundle_fns, collapse = ", "), ")\n\n", sep = "")
+  cat(paste0("#   bundle(", bundle_fns, ")\n"), "\n", sep = "")
 }
 
 # ------------------------------------------------------------------------------
@@ -2121,9 +2121,9 @@ pipsa_exam_examples <- function(topic = NULL) {
 #' # pipsa_exam_wizard()
 #'
 #' # One-line mode with keywords + data:
-#' pipsa_exam_wizard("normal probability", mu = 40, sigma = 6, a = 38, b = 45, N = 300)
+#' pipsa_exam_wizard("ch5_normal_prob", mu = 40, sigma = 6, a = 38, b = 45, N = 300)
 #' pipsa_exam_wizard("ch4_bayes_binom", priors = c(0.4, 0.6), rates = c(0.02, 0.01), n = 6, k_min = 1, k_max = 6)
-#' pipsa_exam_wizard("sample size mean", E = 2, conf = 0.95, sigma = 7)
+#' pipsa_exam_wizard("ch6_sample_size", E = 2, conf = 0.95, sigma = 7)
 #' @export
 pipsa_exam_wizard <- function(exercise = NULL, ..., subtype = NULL) {
   cat_all <- .pipsa_ew_catalog
@@ -2139,6 +2139,14 @@ pipsa_exam_wizard <- function(exercise = NULL, ..., subtype = NULL) {
     } else {
       hits <- .pipsa_ew_search(exercise, cat_all)
       if (!length(hits)) stop("No exercise matched '", exercise, "'. Run pipsa_exam_examples() to see all IDs.", call. = FALSE)
+      if (length(hits) > 1) {
+        stop(
+          "'", exercise, "' matches several exercises: ",
+          paste(utils::head(hits, 4), collapse = ", "),
+          ". Pass the exact ID as the first argument.",
+          call. = FALSE
+        )
+      }
       hits[1]
     }
     d <- list(...)
