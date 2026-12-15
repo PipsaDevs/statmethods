@@ -1565,8 +1565,11 @@ pipsa_approx_poisson <- function(lambda, a = -Inf, b = Inf, include_a = TRUE, in
 #' @param const Numeric vector of constant terms in P(X = x_i) = const_i + coef_i * k
 #'   (default all 0).
 #' @param coef Numeric vector of coefficients multiplying k (default all 1).
-#' @return List with `k`, `table` (from `pipsa_gen_prob_dist()`), and `stats`
-#'   (from `pipsa_discrete_popstats()`).
+#' @return List with `k`, `p` (each P(X = x_i)), `table` (from
+#'   `pipsa_gen_prob_dist()`) and `stats` (from `pipsa_discrete_popstats()`).
+#'   If that k makes some probability negative, there is no valid
+#'   distribution: it warns and returns `k` and `p` with `table` and `stats`
+#'   `NULL`.
 #' @examples
 #' # P(X = x) = k * (x + 1) for x = 0, 1, 2, 3
 #' pipsa_discrete_find_k(x = 0:3, coef = (0:3) + 1)
@@ -1578,7 +1581,11 @@ pipsa_discrete_find_k <- function(x, const = rep(0, length(x)), coef = rep(1, le
   if (abs(sum(coef)) < 1e-12) stop("sum(coef) cannot be 0")
   k <- (1 - sum(const)) / sum(coef)
   p <- const + coef * k
-  if (any(p < -1e-9)) warning("Solved k produces negative probabilities")
+  p[p < 0 & p > -1e-9] <- 0 # rounding residue, not a real negative
+  if (any(p < 0)) {
+    warning("Solved k = ", k, " makes some probabilities negative: no valid distribution")
+    return(list(k = k, p = p, table = NULL, stats = NULL))
+  }
   tbl <- pipsa_gen_prob_dist(x, p, cumulative = TRUE)
   stats <- pipsa_discrete_popstats(tbl)
   list(k = k, p = p, table = tbl, stats = stats)
