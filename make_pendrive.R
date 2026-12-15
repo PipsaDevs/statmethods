@@ -33,6 +33,11 @@ if (file.exists(desc_file)) {
 
 # --- Step 2: Regenerate roxygen2 documentation & NAMESPACE ---
 cat("[2/8] Updating documentation and NAMESPACE with roxygen2...\n")
+# roxygen2 checks each [link] against the .Rd files already in man/. On a
+# clean build there are none yet, and every cross-link warns "Could not
+# resolve link to topic". A quiet first pass writes them; the second one
+# checks the links for real.
+if (!dir.exists("man")) suppressMessages(roxygen2::roxygenise("."))
 roxygen2::roxygenise(".")
 
 # --- Step 3: Create clean output directory ---
@@ -61,7 +66,7 @@ if (length(tar_built) == 0) {
   stop("Failed to build package tarball. R CMD build output:\n", paste(build_out, collapse = "\n"))
 }
 tar_pkg <- file.path(out_dir, tar_built[1])
-file.copy(tar_built[1], tar_pkg, overwrite = TRUE)
+invisible(file.copy(tar_built[1], tar_pkg, overwrite = TRUE))
 unlink(tar_built[1])
 cat(paste0("      Created: ", basename(tar_pkg), "\n"))
 
@@ -471,15 +476,15 @@ cat("[7/8] Copying raw scripts and creating emergency fallback...\n")
 source_copy <- file.path(out_dir, "statmethods_source")
 dir.create(source_copy, showWarnings = FALSE)
 
-file.copy("DESCRIPTION", source_copy)
-file.copy("NAMESPACE", source_copy)
-if (file.exists("README.md")) file.copy("README.md", source_copy)
+invisible(file.copy("DESCRIPTION", source_copy))
+invisible(file.copy("NAMESPACE", source_copy))
+if (file.exists("README.md")) invisible(file.copy("README.md", source_copy))
 
 dir.create(file.path(source_copy, "R"), showWarnings = FALSE)
-file.copy(list.files("R", full.names = TRUE), file.path(source_copy, "R"))
+invisible(file.copy(list.files("R", full.names = TRUE), file.path(source_copy, "R")))
 
 dir.create(file.path(source_copy, "man"), showWarnings = FALSE)
-file.copy(list.files("man", full.names = TRUE), file.path(source_copy, "man"))
+invisible(file.copy(list.files("man", full.names = TRUE), file.path(source_copy, "man")))
 
 # Create fallback loader script with doc() support
 fallback_code <- '# ==============================================================================

@@ -1991,7 +1991,7 @@
   }
 }
 
-#' Plain label of a piece of data, e.g. "Sample mean xbar [xbar]"
+#' Plain label of a piece of data, e.g. `"Sample mean xbar [xbar]"`
 #' @noRd
 .pipsa_wiz_label <- function(name, ch) {
   for (cc in unique(as.character(c(ch, 4:6)))) {
