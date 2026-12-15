@@ -536,6 +536,12 @@ cat("========================================================================\n\
 '
 
 writeLines(fallback_code, file.path(out_dir, "load_all_fallback.R"))
+# It is code inside a string, so nothing checks it until a student runs it
+# IN THE EXAM. Parse it here so a broken loader breaks the build instead
+tryCatch(
+  invisible(parse(file.path(out_dir, "load_all_fallback.R"))),
+  error = function(e) stop("load_all_fallback.R is not valid R: ", conditionMessage(e), call. = FALSE)
+)
 
 # --- Step 8: Build standalone copy-paste files of the chapters ---
 cat("[8/8] Building standalone copy-paste files of the chapters...\n")
