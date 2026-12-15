@@ -1792,7 +1792,9 @@ pipsa_compare_estimators <- function(...) {
 #' @param alt Alternative hypothesis: `"!="`, `">"`, or `"<"`.
 #' @param sigma Known population SD (required when `type = "mean"`).
 #' @param k_crit Optional explicit critical count `k` for `type = "binom"`
-#'   (reject if `X >= k_crit` for `">"`, or `X <= k_crit` for `"<"`).
+#'   (reject if `X >= k_crit` for `">"`, or `X <= k_crit` for `"<"`). The
+#'   exact binomial test needs a one-sided `alt` (`">"` or `"<"`): it says
+#'   which tail `k_crit` belongs to.
 #' @return List with `type_I_error`, `type_II_error`, `power`, and `critical`.
 #' @examples
 #' pipsa_ht_power("mean", null_value = 100, alt_value = 105, n = 25, alpha = 0.05, alt = ">", sigma = 15)
@@ -1836,7 +1838,10 @@ pipsa_ht_power <- function(type = c("mean", "proportion", "binom"),
     }
     return(list(type_I_error = alpha, type_II_error = 1 - pwr, power = pwr, critical = crit))
   }
-  # Exact binomial
+  # Exact binomial: the rejection region is one tail, so alt must say which
+  if (alt == "!=") {
+    stop("For type = 'binom', give a one-sided alt ('>' or '<'): it says which tail k_crit belongs to")
+  }
   xs <- 0:n
   if (is.null(k_crit)) {
     if (alt == ">") {
@@ -1847,8 +1852,6 @@ pipsa_ht_power <- function(type = c("mean", "proportion", "binom"),
       tail_p <- pbinom(xs, n, null_value)
       rej <- xs[tail_p <= alpha]
       k_crit <- if (length(rej)) max(rej) else -1
-    } else {
-      stop("For type = 'binom' with alt = '!=', provide k_crit or use one-sided alt")
     }
   }
   rej_prob <- function(p) {
