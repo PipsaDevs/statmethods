@@ -541,13 +541,21 @@ writeLines(fallback_code, file.path(out_dir, "load_all_fallback.R"))
 cat("[8/8] Building standalone copy-paste files of the chapters...\n")
 bundle_env <- new.env()
 sys.source("R/bundle.R", envir = bundle_env)
+# Each pair twice: with all the comments, and a much shorter one without any
 for (chapters in list(1:3, 4:6)) {
-  paste_file <- sprintf("statmethods_ch%d-%d.R", min(chapters), max(chapters))
-  invisible(utils::capture.output(
-    code <- bundle_env$bundle_chapters(chapters, file.path(out_dir, paste_file))
-  ))
-  n_lines <- length(strsplit(code, "\n", fixed = TRUE)[[1]])
-  cat(paste0("      Created: ", paste_file, " (", n_lines, " lines, works without the package)\n"))
+  for (comments in c(TRUE, FALSE)) {
+    paste_file <- sprintf(
+      "statmethods_ch%d-%d%s.R", min(chapters), max(chapters),
+      if (comments) "" else "_nocomments"
+    )
+    invisible(utils::capture.output(
+      code <- bundle_env$bundle_chapters(
+        chapters, file.path(out_dir, paste_file), comments = comments
+      )
+    ))
+    n_lines <- length(strsplit(code, "\n", fixed = TRUE)[[1]])
+    cat(paste0("      Created: ", paste_file, " (", n_lines, " lines, works without the package)\n"))
+  }
 }
 
 cat("\n========================================================\n")
