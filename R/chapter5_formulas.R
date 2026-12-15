@@ -944,7 +944,8 @@ pipsa_disc_dist <- function(type, ..., max_table_size = 10000) {
   } else if (type == "geometric") {
     if (is.null(max_k)) max_k <- if (p == 1) 1 else floor(log(1e-14) / log1p(-p)) + 1
     d_fn <- function(x) ifelse(x >= 1 & x == round(x), dgeom(x - 1, p), 0)
-    p_fn <- function(q) ifelse(q < 1, 0, pgeom(floor(q) - 1, p))
+    # + 1e-12 as in binomial: (1 - 0.9) * 30 = 2.9999999999999996 counts as 3
+    p_fn <- function(q) ifelse(q < 1 - 1e-12, 0, pgeom(floor(q + 1e-12) - 1, p))
     pmf <- if (max_k <= max_table_size) data.frame(x = 1:max_k, p = dgeom(0:(max_k - 1), p)) else NULL
   } else {
     if (is.null(max_k)) max_k <- qpois(1e-14, lambda, lower.tail = FALSE) + 1
