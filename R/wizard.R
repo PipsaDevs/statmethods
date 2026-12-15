@@ -219,6 +219,379 @@
   )
 )
 
+### STEP-BY-STEP MODE TABLES
+# pipsa_wizard() with no data, in an interactive session, starts from what the
+# student knows: chapter -> what the statement asks (or "I don't know", and
+# then from the data it gives) -> the data -> the course-rule questions.
+# These three tables are copied in templates/wizard.js (GOALS, CATALOG,
+# RULES) for the docs page: change one, change the other.
+
+#' The data a statement can give, in plain words, per chapter
+#'
+#' Names are the ones the deciders understand. Used for every prompt (so the
+#' student never needs to know an argument name) and for the "I don't know
+#' what it asks" checklist.
+#'
+#' @noRd
+.pipsa_wiz_catalog <- list(
+  "4" = c(
+    n = "How many elements there are (in draws: how many are drawn)",
+    k = "How many are chosen (in draws: how many successes you want)",
+    N = "Population size: N items in total",
+    K = "Successes in the population: K of the N items",
+    pA = "P(A)",
+    pB = "P(B)",
+    pAB = "P(A and B): the probability of both",
+    priors = "P(A_1), P(A_2), ... of each cause, as c(...)",
+    conds = "P(D | A_1), P(D | A_2), ... for each cause, as c(...)",
+    names = "Names of the causes, as c(\"...\") (optional)",
+    prevalence = "Prevalence: share of the population with the condition, P(E)",
+    sensitivity = "Sensitivity: P(positive | ill)",
+    specificity = "Specificity: P(negative | healthy)",
+    known_priors = "P(A_j) of the causes whose P(D | A_j) you know, as c(...)",
+    known_conds = "Those known P(D | A_j), as c(...)",
+    missing_prior = "P(A_k) of the cause whose P(D | A_k) is unknown",
+    total_p = "The total probability P(D)"
+  ),
+  "5" = c(
+    n = "Number of trials n (or of variables added / averaged, CLT)",
+    p = "A probability p: of success, of each value of a table as c(...), or of a quantile (0.5 = median)",
+    lambda = "Mean number of events lambda (Poisson rate)",
+    x = "Values of a table, as c(...) (their probabilities go in p)",
+    a = "Left end a of the interval (uniform model: smallest value)",
+    b = "Right end b of the interval (uniform model: largest value)",
+    pdf = "Density f(x), an R function (define it first: f <- function(x) ...)",
+    cdf = "Distribution function F(x), an R function",
+    g = "f(x) WITHOUT its unknown constant k, an R function",
+    lower = "Lower end of the support of X",
+    upper = "Upper end of the support of X",
+    breaks = "Points where f(x) changes formula, as c(...)",
+    target_prob = "The probability P(a <= X <= c) must reach",
+    ev_a = "Event A goes from",
+    ev_b = "Event A goes to",
+    cond_a = "Condition B goes from",
+    cond_b = "Condition B goes to",
+    mu = "Mean mu (of X, or of each X_i)",
+    sigma = "Standard deviation sigma",
+    sigma_sq = "Variance sigma^2",
+    central_prob = "Probability of an interval centred at mu (to find sigma)",
+    x1 = "A value x1 whose P(X <= x1) you know",
+    p1 = "P(X <= x1)",
+    x2 = "Another value x2 whose P(X <= x2) you know",
+    p2 = "P(X <= x2)"
+  ),
+  "6" = c(
+    x = "Raw sample data: the list of values, as c(...) or a variable",
+    xbar = "Sample mean xbar",
+    n = "Sample size n",
+    s = "Sample quasi-SD s (divides by n - 1)",
+    s_sq = "Sample quasi-variance s^2 (divides by n - 1)",
+    sigma = "Population SD sigma, KNOWN (\"population\", \"known\", \"historical\")",
+    sigma_sq = "Population variance sigma^2, KNOWN",
+    p_hat = "Sample proportion p_hat",
+    successes = "Number of successes in the sample",
+    lambda_hat = "Mean count of a Poisson sample (lambda_hat)",
+    mu = "Population mean mu (a probability about xbar)",
+    a = "Left end a of the interval for xbar",
+    b = "Right end b of the interval for xbar",
+    s2_low = "Left end of the interval for S^2",
+    s2_high = "Right end of the interval for S^2",
+    E = "Margin of error E (half the width of the interval; 3% -> 0.03)",
+    p = "Previous estimate of the proportion p (sample size)",
+    N = "Population size N (finite population)",
+    current_n = "Sample size you already have",
+    conf = "Confidence level (e.g. 0.95)",
+    alpha = "Significance level alpha (e.g. 0.05)",
+    null_value = "Value under H0 (for a variance: sigma0^2)",
+    x1 = "Raw data of sample 1",
+    x2 = "Raw data of sample 2",
+    xbar1 = "Mean of sample 1",
+    xbar2 = "Mean of sample 2",
+    n1 = "Size of sample 1",
+    n2 = "Size of sample 2",
+    s1 = "Quasi-SD of sample 1",
+    s2 = "Quasi-SD of sample 2",
+    s1_sq = "Quasi-variance of sample 1",
+    s2_sq = "Quasi-variance of sample 2",
+    sigma1 = "KNOWN population SD 1",
+    sigma2 = "KNOWN population SD 2",
+    sigma1_sq = "KNOWN population variance 1",
+    sigma2_sq = "KNOWN population variance 2",
+    p1 = "Proportion in sample 1",
+    p2 = "Proportion in sample 2",
+    succ1 = "Successes in sample 1",
+    succ2 = "Successes in sample 2",
+    tab = "Contingency table of counts (a matrix)",
+    observed = "Observed count of each class, as c(...)",
+    probs = "Probability of each class under H0, as c(...)",
+    expected = "Expected count of each class under H0, as c(...)",
+    dist = "Distribution to fit, in quotes: \"poisson\", \"binomial\", \"normal\" or \"uniform\""
+  )
+)
+
+#' Questions about a course rule, answered by picking an option
+#'
+#' `opts`: R value (as text) = plain label. `when`: only asked if that data
+#' was given. `dont_know`: label of option 0 (leaves the value unset, so the
+#' function's default rule applies).
+#'
+#' @noRd
+.pipsa_wiz_rules <- list(
+  order = list(
+    q = "Does the order of the chosen elements matter?",
+    opts = c(
+      "TRUE" = "Yes: ABC and BAC count as different",
+      "FALSE" = "No: only which elements are chosen"
+    )
+  ),
+  repetition = list(
+    q = "Can the same element be chosen more than once?",
+    opts = c("TRUE" = "Yes (with repetition)", "FALSE" = "No")
+  ),
+  include_a = list(
+    q = "Is a itself included?", when = "a",
+    opts = c(
+      "TRUE" = "Yes: X >= a (at least a)", "FALSE" = "No: X > a (more than a)"
+    )
+  ),
+  include_b = list(
+    q = "Is b itself included?", when = "b",
+    opts = c(
+      "TRUE" = "Yes: X <= b (at most b)", "FALSE" = "No: X < b (less than b)"
+    )
+  ),
+  equal_var = list(
+    q = "Does the statement say the two population variances are equal?",
+    opts = c("TRUE" = "Yes, equal", "FALSE" = "No, different"),
+    dont_know = "It doesn't say (a preliminary F test decides)"
+  ),
+  alt = list(
+    q = "What does H1 (the alternative hypothesis) say?",
+    opts = c(
+      "\"!=\"" = "Different from the value (two-sided)",
+      "\"<\"" = "Less than the value",
+      "\">\"" = "Greater than the value"
+    ),
+    dont_know = "It doesn't say (two-sided)"
+  )
+)
+
+#' One thing a statement can ask
+#'
+#' @param ch Chapter.
+#' @param type Exercise type (a name of `.pipsa_wiz_types`).
+#' @param label What is asked, in plain words.
+#' @param ask Value of `ask` for the decider, if any.
+#' @param set Data fixed by the goal (e.g. `model = "binomial"`).
+#' @param fields Data to ask for, in order; `"a|b"` means "a or b".
+#' @param opt Other data the goal accepts (not asked; no penalty when ticked).
+#' @param rules Names of `.pipsa_wiz_rules` to ask after the data.
+#' @noRd
+.pipsa_wiz_goal <- function(ch, type, label, ask = NULL, set = list(),
+                            fields = character(), opt = character(),
+                            rules = character()) {
+  list(
+    ch = ch, type = type, label = label, ask = ask, set = set,
+    fields = fields, opt = opt, rules = rules
+  )
+}
+
+#' The parameters of a confidence interval or a test, for the goals
+#' @noRd
+.pipsa_wiz_params <- list(
+  mean = list(
+    lab = "the population mean mu",
+    fields = c("x|xbar", "n", "s|s_sq|sigma|sigma_sq"),
+    opt = c("ni", "N", "s_biased")
+  ),
+  variance = list(
+    lab = "the population variance sigma^2 (or its SD)",
+    fields = c("x|s|s_sq", "n"), opt = c("ni", "s2", "s_biased")
+  ),
+  proportion = list(
+    lab = "a proportion p", fields = c("n", "p_hat|successes")
+  ),
+  poisson = list(
+    lab = "a Poisson mean lambda", fields = c("x|lambda_hat", "n"), opt = "ni"
+  ),
+  diff_means = list(
+    lab = "the difference of means mu1 - mu2 (two independent samples)",
+    fields = c(
+      "x1|xbar1", "n1", "s1|s1_sq|sigma1|sigma1_sq",
+      "x2|xbar2", "n2", "s2|s2_sq|sigma2|sigma2_sq"
+    ),
+    opt = c("ni1", "ni2", "s_biased", "round_welch_df", "mean1", "mean2"),
+    rules = "equal_var"
+  ),
+  paired = list(
+    ask = "diff_means", set = list(paired = TRUE),
+    lab = "the mean difference of PAIRED data (same individuals measured twice)",
+    fields = c("x1", "x2")
+  ),
+  ratio_var = list(
+    lab = "the ratio of variances sigma1^2 / sigma2^2",
+    fields = c("x1|s1|s1_sq", "n1", "x2|s2|s2_sq", "n2"),
+    opt = c("ni1", "ni2", "s_biased")
+  ),
+  diff_prop = list(
+    lab = "the difference of proportions p1 - p2",
+    fields = c("n1", "p1|succ1", "n2", "p2|succ2")
+  )
+)
+
+#' Everything a statement of chapters 4 to 6 can ask (see .pipsa_wiz_goal)
+#' @noRd
+.pipsa_wiz_goals <- local({
+  g <- .pipsa_wiz_goal
+  inference <- function(test) {
+    lapply(names(.pipsa_wiz_params), function(nm) {
+      pr <- .pipsa_wiz_params[[nm]]
+      g(
+        6, if (test) "ht" else "ci",
+        paste(
+          if (test) "Hypothesis test about" else "Confidence interval for",
+          pr$lab
+        ),
+        ask = if (is.null(pr$ask)) nm else pr$ask,
+        set = if (is.null(pr$set)) list() else pr$set,
+        fields = c(
+          pr$fields,
+          if (test) c("null_value", "alpha|conf") else "conf|alpha"
+        ),
+        opt = c(pr$opt, if (test) "exact_binomial"),
+        rules = c(pr$rules, if (test) "alt")
+      )
+    })
+  }
+  bounds <- c("a", "b")
+  incl <- c("include_a", "include_b")
+  cont <- function(ask, label, fields, opt = "breaks") {
+    g(5, "continuous", paste0("X given by f(x) or F(x): ", label),
+      ask = ask, fields = fields, opt = opt
+    )
+  }
+  fx <- c("pdf|cdf", "lower", "upper")
+  c(
+    list(
+      # Chapter 4
+      g(4, "counting", "How many ways: arrangements, orderings or groups",
+        fields = c("n", "k"), rules = c("order", "repetition")
+      ),
+      g(4, "hypergeometric",
+        "A probability drawing WITHOUT replacement (e.g. 3 defective out of 20)",
+        fields = c("N", "K", "n", "k")
+      ),
+      g(4, "events", "Two events: P(A or B), P(A | B), are they independent?",
+        fields = c("pA", "pB", "pAB")
+      ),
+      g(4, "bayes", "Several causes A_i: total P(D), or P(A_i | D) (Bayes)",
+        fields = c("priors", "conds"), opt = "names"
+      ),
+      g(4, "bayes", "Diagnostic test: P(ill | positive), predictive values",
+        fields = c("prevalence", "sensitivity", "specificity")
+      ),
+      g(4, "bayes", "P(D) is known and one P(D | A_k) is missing",
+        fields = c("known_priors", "known_conds", "missing_prior", "total_p")
+      ),
+      # Chapter 5
+      g(5, "discrete", "Binomial: number of successes in n independent trials",
+        set = list(model = "binomial"), fields = c("n", "p", bounds),
+        opt = incl, rules = incl
+      ),
+      g(5, "discrete", "Poisson: number of events in an interval of time or space",
+        set = list(model = "poisson"), fields = c("lambda", bounds),
+        opt = c(incl, "max_k"), rules = incl
+      ),
+      g(5, "discrete", "Geometric: number of trials until the first success",
+        set = list(model = "geometric"), fields = c("p", bounds),
+        opt = c(incl, "max_k"), rules = incl
+      ),
+      g(5, "discrete", "Bernoulli: one single trial, success or failure",
+        set = list(model = "bernoulli"), fields = "p"
+      ),
+      g(5, "discrete", "Discrete uniform: every value from a to b equally likely",
+        set = list(model = "uniform"), fields = bounds
+      ),
+      g(5, "discrete", "X given by a table of values and their probabilities",
+        set = list(model = "table"), fields = c("x", "p", bounds),
+        opt = incl, rules = incl
+      ),
+      g(5, "discrete", "Approximate a binomial probability (n large)",
+        ask = "approx", set = list(model = "binomial"),
+        fields = c("n", "p", bounds), opt = incl, rules = incl
+      ),
+      g(5, "discrete", "Approximate a Poisson probability (lambda large)",
+        ask = "approx", set = list(model = "poisson"),
+        fields = c("lambda", bounds), opt = incl, rules = incl
+      ),
+      cont("prob", "P(a <= X <= b)", c(fx, bounds)),
+      cont("cond_prob", "a conditional probability P(A | B)",
+        c(fx, "ev_a", "ev_b", "cond_a", "cond_b")
+      ),
+      cont("quantile", "a quantile (median, quartile, percentile)", c(fx, "p")),
+      cont("stats", "mean, variance, median, mode...", fx),
+      cont("find_k", "the constant k that makes f(x) a density",
+        c("g", "lower", "upper")
+      ),
+      cont("find_c", "the c with P(a <= X <= c) equal to a given probability",
+        c(fx, "a", "target_prob")
+      ),
+      cont("cdf", "F(x) from f(x)", c("pdf", "lower", "upper")),
+      cont("pdf", "f(x) from F(x)", c("cdf", "lower", "upper"), opt = character()),
+      cont("support", "an unknown end k of the support", c("pdf|cdf", "lower")),
+      g(5, "normal", "Normal: P(a <= X <= b)",
+        fields = c("mu", "sigma|sigma_sq", bounds)
+      ),
+      g(5, "normal", "Normal: the value x with a given probability (quantile)",
+        fields = c("mu", "sigma|sigma_sq", "p")
+      ),
+      g(5, "normal", "Normal: find sigma from the probability of an interval around mu",
+        fields = c("mu", bounds, "central_prob")
+      ),
+      g(5, "normal", "Normal: find mu and sigma from two known probabilities",
+        fields = c("x1", "p1", "x2", "p2")
+      ),
+      g(5, "clt", "SUM of n independent variables (Central Limit Theorem)",
+        set = list(mode = "sum"), fields = c("mu", "sigma|sigma_sq", "n", bounds)
+      ),
+      g(5, "clt", "MEAN of n independent variables (Central Limit Theorem)",
+        set = list(mode = "mean"), fields = c("mu", "sigma|sigma_sq", "n", bounds)
+      ),
+      # Chapter 6
+      g(6, "estimate", "Point estimates from a sample (mean, quasi-variance, proportion)",
+        fields = "x", opt = c("ni", "prop_cond")
+      ),
+      g(6, "sampling", "Probability that the sample mean xbar is between two values",
+        ask = "mean", fields = c("mu", "n", "sigma|sigma_sq|s|s_sq", bounds),
+        opt = c("N", "s_biased")
+      ),
+      g(6, "sampling", "Probability that the sample variance S^2 is between two values",
+        ask = "variance", fields = c("sigma_sq|sigma", "n", "s2_low", "s2_high"),
+        opt = "s_biased"
+      ),
+      g(6, "sample_size", "Sample size to estimate a MEAN with a given error E",
+        ask = "mean", fields = c("E", "sigma|sigma_sq", "conf|alpha"),
+        opt = c("N", "current_n")
+      ),
+      g(6, "sample_size", "Sample size to estimate a PROPORTION with a given error E",
+        ask = "proportion", fields = c("E", "p", "conf|alpha"),
+        opt = c("N", "current_n")
+      )
+    ),
+    inference(FALSE),
+    inference(TRUE),
+    list(
+      g(6, "chisq", "Chi-square: are two variables independent? (contingency table)",
+        ask = "independence", fields = c("tab", "alpha|conf")
+      ),
+      g(6, "chisq", "Chi-square: do the data fit a distribution? (goodness of fit)",
+        ask = "gof", fields = c("observed", "probs|expected|dist", "alpha|conf"),
+        opt = c("values", "breaks", "params", "m", "binomial_size", "merge_rule")
+      )
+    )
+  )
+})
+
 #' One recommendation of the wizard
 #'
 #' @param title What the exercise is, as the wizard understood it.
@@ -1488,7 +1861,7 @@
 
 #' Print the wizard's recommendation
 #' @noRd
-.pipsa_wiz_print <- function(rec) {
+.pipsa_wiz_print <- function(rec, oneline = NULL) {
   pad <- function(lines, head) {
     if (!length(lines)) return(invisible())
     cat(paste0("  ", c(head, rep(strrep(" ", nchar(head)), length(lines) - 1)), lines, "\n"), sep = "")
@@ -1506,7 +1879,365 @@
   pad(rec$call, "Call: ")
   pad(rec$also, "Also: ")
   pad(if (length(rec$need)) paste(rec$need, collapse = ", ") else "-", "Need: ")
+  pad(oneline, "Same in one line: ")
   cat("\n")
+}
+
+#' The recommendation for an exercise type
+#'
+#' @param ex The data as expressions (what was typed), for the printed call.
+#' @noRd
+.pipsa_wiz_decide <- function(exercise, d, ex, ask) {
+  f <- function(nm) paste(deparse(ex[[nm]], width.cutoff = 500L), collapse = " ")
+  switch(exercise,
+    counting = .pipsa_wiz_counting(d, ask, f),
+    hypergeometric = .pipsa_wiz_hypergeometric(d, ask, f),
+    events = .pipsa_wiz_events(d, ask, f),
+    bayes = .pipsa_wiz_bayes(d, ask, f),
+    discrete = .pipsa_wiz_discrete(d, ask, f),
+    continuous = .pipsa_wiz_continuous(d, ask, f),
+    normal = .pipsa_wiz_normal(d, ask, f),
+    clt = .pipsa_wiz_clt(d, ask, f),
+    estimate = .pipsa_wiz_estimate(d, ask, f),
+    sampling = .pipsa_wiz_sampling(d, ask, f),
+    sample_size = .pipsa_wiz_sample_size(d, ask, f),
+    ci = .pipsa_wiz_ci(d, ask, f),
+    ht = .pipsa_wiz_ht(d, ask, f),
+    chisq = .pipsa_wiz_chisq(d, ask, f)
+  )
+}
+
+### STEP-BY-STEP MODE (pipsa_wizard() with no data, interactive session)
+
+#' Read one line from the student (its own function so tests can swap it)
+#' @noRd
+.pipsa_wiz_read <- function(prompt) readline(prompt)
+
+#' Pick one option by its number (or a prefix of its name)
+#'
+#' @param options Character vector of labels, optionally named by key.
+#' @param dont_know Label of option 0 (also a blank line), or `NULL` if the
+#'   question must be answered.
+#' @return The index picked, 0 for "I don't know".
+#' @noRd
+.pipsa_wiz_choose <- function(question, options, dont_know = NULL) {
+  cat("\n", question, "\n", sep = "")
+  if (!is.null(dont_know)) cat(sprintf("  %2d: %s\n", 0L, dont_know))
+  cat(sprintf("  %2d: %s\n", seq_along(options), options), sep = "")
+  keys <- names(options)
+  repeat {
+    ans <- trimws(.pipsa_wiz_read("> "))
+    if (!is.null(dont_know) && ans %in% c("", "0")) return(0L)
+    i <- suppressWarnings(as.integer(ans))
+    if (!is.na(i) && i >= 1 && i <= length(options)) return(i)
+    if (!is.null(keys) && nzchar(ans)) {
+      hit <- pmatch(ans, keys)
+      if (!is.na(hit)) return(hit)
+    }
+    cat(
+      "  Type a number from ", if (is.null(dont_know)) 1 else 0, " to ",
+      length(options), "\n", sep = ""
+    )
+  }
+}
+
+#' Pick several options by their numbers; integer(0) for none
+#' @noRd
+.pipsa_wiz_choose_many <- function(question, options) {
+  cat("\n", question, "\n", sep = "")
+  cat(sprintf("  %2d: %s\n", seq_along(options), options), sep = "")
+  repeat {
+    ans <- trimws(.pipsa_wiz_read("Numbers, e.g. 1 3 4 (blank: none) > "))
+    if (!nzchar(ans)) return(integer())
+    i <- suppressWarnings(as.integer(strsplit(ans, "[ ,;]+")[[1]]))
+    if (!anyNA(i) && all(i >= 1 & i <= length(options))) return(unique(i))
+    cat("  Only numbers from 1 to ", length(options), "\n", sep = "")
+  }
+}
+
+#' Read data typed as in R: `5`, or `xbar = 5, n = 20`
+#'
+#' The values are evaluated in `env` (so `x = datos` works) and the typed
+#' expressions are kept, so the printed call shows `datos`.
+#'
+#' @param name The name of an unnamed value, or `NULL` if names are required.
+#' @return `list(d = values, ex = expressions)`, both empty for a blank line.
+#' @noRd
+.pipsa_wiz_value <- function(prompt, name, env) {
+  repeat {
+    line <- trimws(.pipsa_wiz_read(prompt))
+    if (!nzchar(line)) return(list(d = list(), ex = list()))
+    out <- tryCatch(
+      {
+        args <- as.list(str2lang(paste0("list(", line, "\n)")))[-1]
+        nms <- names(args)
+        if (is.null(nms)) nms <- rep("", length(args))
+        unnamed <- !nzchar(nms)
+        if (sum(unnamed) > (!is.null(name))) {
+          stop("give each value its name, e.g. n = 20", call. = FALSE)
+        }
+        nms[unnamed] <- name
+        names(args) <- nms
+        vals <- lapply(args, eval, envir = env)
+        keep <- !vapply(vals, is.null, logical(1))
+        list(d = vals[keep], ex = args[keep])
+      },
+      error = function(e) {
+        cat("  ", conditionMessage(e), ". Try again (blank: skip)\n", sep = "")
+        NULL
+      }
+    )
+    if (!is.null(out)) return(out)
+  }
+}
+
+#' Plain label of a piece of data, e.g. "Sample mean xbar [xbar]"
+#' @noRd
+.pipsa_wiz_label <- function(name, ch) {
+  for (cc in unique(as.character(c(ch, 4:6)))) {
+    lab <- .pipsa_wiz_catalog[[cc]][name]
+    if (!is.na(lab)) return(paste0(lab, " [", name, "]"))
+  }
+  name
+}
+
+#' How well a goal fits the data the student ticked
+#'
+#' +1 per field group covered, -1 per ticked name the goal can't use, -0.25
+#' per field group not covered (so that, on a tie, the goal needing less
+#' extra data comes first).
+#'
+#' @noRd
+.pipsa_wiz_score <- function(goal, ticked) {
+  groups <- strsplit(goal$fields, "|", fixed = TRUE)
+  covered <- vapply(groups, function(a) any(a %in% ticked), logical(1))
+  usable <- c(unlist(groups), goal$opt)
+  sum(covered) - sum(!ticked %in% usable) - 0.25 * sum(!covered)
+}
+
+#' Alternatives of a "Need" item: "s (or s_sq or sigma)" -> c("s", "s_sq", "sigma")
+#' @noRd
+.pipsa_wiz_alts <- function(item) {
+  if (!grepl(" (or ", item, fixed = TRUE)) return(item)
+  c(
+    sub(" \\(or .*", "", item),
+    strsplit(sub(".*\\(or (.*)\\)$", "\\1", item), " or ", fixed = TRUE)[[1]]
+  )
+}
+
+#' Summary statistics of each sample: not asked once its raw data is given
+#' @noRd
+.pipsa_wiz_summaries <- list(
+  x = c("xbar", "n", "s", "s_sq", "p_hat", "successes", "lambda_hat"),
+  x1 = c("xbar1", "mean1", "n1", "s1", "s1_sq"),
+  x2 = c("xbar2", "mean2", "n2", "s2", "s2_sq")
+)
+
+#' The step-by-step wizard: start from what the student knows
+#'
+#' @param exercise Type already known, or `NULL`.
+#' @param ask Already known `ask`, or `NULL`.
+#' @param env Where the typed values are evaluated.
+#' @return Invisibly, as pipsa_wizard().
+#' @noRd
+.pipsa_wiz_interactive <- function(exercise = NULL, ask = NULL,
+                                   env = parent.frame()) {
+  cat(
+    "\n[Wizard] Answer what you know: 0 or a blank line = \"I don't know\" / skip.",
+    "\n         Type values as in R: 5, 1/3, c(2, 4), datos, my_f, \"poisson\"...\n",
+    sep = ""
+  )
+  # ---- 1. Chapter (or the type, if already given) ----
+  goals <- .pipsa_wiz_goals
+  if (!is.null(exercise)) {
+    exercise <- match.arg(exercise, names(.pipsa_wiz_types))
+    goals <- Filter(function(g) g$type == exercise, goals)
+    if (!is.null(ask)) {
+      same <- Filter(function(g) identical(g$ask, ask), goals)
+      if (length(same)) goals <- same
+    }
+    chs <- .pipsa_wiz_types[[exercise]]$ch
+  } else {
+    i <- .pipsa_wiz_choose(
+      "Which chapter is the exercise from?",
+      c(
+        "Chapter 4: counting and probability (events, Bayes)",
+        "Chapter 5: random variables (discrete, continuous, Normal, CLT)",
+        "Chapter 6: inference (estimation, intervals, tests, chi-square)"
+      ),
+      dont_know = "Not sure"
+    )
+    chs <- if (i == 0) 4:6 else (4:6)[i]
+    goals <- Filter(function(g) g$ch %in% chs, goals)
+  }
+
+  d <- list()
+  ex <- list()
+  asked <- character()
+  put <- function(v) {
+    d[names(v$d)] <<- v$d
+    ex[names(v$ex)] <<- v$ex
+  }
+  label <- function(nm) .pipsa_wiz_label(nm, goal$ch)
+
+  # ---- 2. What does it ask? (or start from the data) ----
+  goal <- NULL
+  ticked <- character()
+  i <- if (length(goals) == 1) {
+    1L
+  } else {
+    .pipsa_wiz_choose(
+      "What does the statement ask?",
+      vapply(goals, `[[`, "", "label"),
+      dont_know = "I don't know: start from the data it gives"
+    )
+  }
+  if (i > 0) {
+    goal <- goals[[i]]
+  } else {
+    cat_names <- character()
+    cat_labels <- character()
+    for (cc in as.character(chs)) {
+      cat_names <- c(cat_names, names(.pipsa_wiz_catalog[[cc]]))
+      cat_labels <- c(cat_labels, paste0(
+        .pipsa_wiz_catalog[[cc]],
+        if (length(chs) > 1) paste0(" (ch. ", cc, ")")
+      ))
+    }
+    picked <- .pipsa_wiz_choose_many(
+      "Which data does the statement give? (only the ones you see in it)",
+      cat_labels
+    )
+    ticked <- unique(cat_names[picked])
+    if (length(ticked)) {
+      score <- vapply(goals, .pipsa_wiz_score, numeric(1), ticked = ticked)
+      top <- utils::head(order(-score), 3)
+      i <- .pipsa_wiz_choose(
+        "These fit your data best (best first). Which one is it?",
+        vapply(goals[top], `[[`, "", "label"),
+        dont_know = "None of these: show all"
+      )
+      if (i > 0) goal <- goals[[top[i]]]
+    }
+    if (is.null(goal)) {
+      goal <- goals[[.pipsa_wiz_choose(
+        "Then pick what is closest to the question:",
+        vapply(goals, `[[`, "", "label")
+      )]]
+    }
+    for (nm in ticked) {
+      put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+      asked <- c(asked, nm)
+    }
+  }
+  exercise <- goal$type
+  ask <- goal$ask
+  for (nm in names(goal$set)) {
+    d[[nm]] <- goal$set[[nm]]
+    ex[[nm]] <- goal$set[[nm]]
+  }
+
+  # One piece of data, or a group of alternatives ("s|s_sq|sigma")
+  ask_field <- function(alts) {
+    if (exercise %in% c("estimate", "ci", "ht")) {
+      for (raw in names(.pipsa_wiz_summaries)) {
+        if (!is.null(d[[raw]])) alts <- setdiff(alts, .pipsa_wiz_summaries[[raw]])
+      }
+    }
+    if (any(names(d) %in% alts)) return(invisible())
+    alts <- setdiff(alts, asked)
+    if (!length(alts)) return(invisible())
+    if (length(alts) > 1 && all(alts %in% c("a", "b", "s2_low", "s2_high"))) {
+      # The two ends of an interval: the statement may give both
+      for (nm in alts) ask_field(nm)
+      return(invisible())
+    }
+    asked <<- c(asked, alts)
+    nm <- alts
+    if (length(alts) > 1) {
+      j <- .pipsa_wiz_choose(
+        "Which of these does the statement give?",
+        vapply(alts, label, ""),
+        dont_know = "None of them"
+      )
+      if (j == 0) return(invisible())
+      nm <- alts[j]
+    }
+    if (!is.null(.pipsa_wiz_rules[[nm]])) return(ask_rule(nm))
+    put(.pipsa_wiz_value(paste0(label(nm), ": "), nm, env))
+  }
+  ask_rule <- function(nm) {
+    rule <- .pipsa_wiz_rules[[nm]]
+    asked <<- union(asked, nm)
+    if (!is.null(rule$when) && is.null(d[[rule$when]])) return(invisible())
+    j <- .pipsa_wiz_choose(
+      rule$q, rule$opts,
+      dont_know = if (is.null(rule$dont_know)) {
+        "I don't know / it doesn't say"
+      } else {
+        rule$dont_know
+      }
+    )
+    if (j > 0) {
+      ex[[nm]] <<- str2lang(names(rule$opts)[j])
+      d[[nm]] <<- eval(ex[[nm]])
+    }
+  }
+
+  # ---- 3. The data of the goal, then its rule questions ----
+  cat("\n", goal$label, "\n", sep = "")
+  for (fd in goal$fields) ask_field(strsplit(fd, "|", fixed = TRUE)[[1]])
+  for (nm in goal$rules) if (!nm %in% asked) ask_rule(nm)
+
+  # ---- 4. Whatever the decider still needs, then anything else ----
+  repeat {
+    rec <- .pipsa_wiz_decide(exercise, d, ex, ask)
+    todo <- Filter(
+      function(alts) !all(alts %in% asked),
+      lapply(rec$need, .pipsa_wiz_alts)
+    )
+    if (!length(todo)) break
+    for (alts in todo) {
+      if (length(alts) == 1 && !is.null(.pipsa_wiz_rules[[alts]])) {
+        ask_rule(alts)
+      } else {
+        ask_field(alts)
+      }
+      asked <- union(asked, alts)
+    }
+  }
+  cat(
+    "\nAnything else from the statement? Type it as name = value",
+    "\n(e.g. N = 500, s_biased = TRUE); a blank line to finish.\n",
+    sep = ""
+  )
+  repeat {
+    v <- .pipsa_wiz_value("> ", NULL, env)
+    if (!length(v$d)) break
+    put(v)
+  }
+
+  # ---- 5. The recommendation ----
+  known <- c(
+    unlist(.pipsa_wiz_args[.pipsa_wiz_types[[exercise]]$fns]),
+    .pipsa_wiz_types[[exercise]]$extra
+  )
+  unknown <- setdiff(names(d), known)
+  if (length(unknown)) {
+    cat("\n(Not used for \"", exercise, "\": ", paste(unknown, collapse = ", "), ")\n", sep = "")
+  }
+  rec <- .pipsa_wiz_decide(exercise, d, ex, ask)
+  args <- vapply(names(ex), function(nm) {
+    paste(nm, "=", paste(deparse(ex[[nm]], width.cutoff = 500L), collapse = " "))
+  }, "")
+  oneline <- paste0(
+    "pipsa_wizard(", paste(c(
+      paste0("\"", exercise, "\""), args,
+      if (!is.null(ask)) paste0("ask = \"", ask, "\"")
+    ), collapse = ", "), ")"
+  )
+  .pipsa_wiz_print(rec, oneline)
+  invisible(rec[c("fn", "call", "why", "also", "need")])
 }
 
 #' Exam wizard: which function fits this exercise?
@@ -1517,8 +2248,18 @@
 #' call ready to paste. It only recommends: it never runs the function.
 #'
 #' @section Theory & Exam Note:
-#' Call `pipsa_wizard()` with no arguments to list the exercise types and the
-#' data each one takes:
+#' **Step by step.** In an interactive session, `pipsa_wizard()` with no data
+#' asks you questions and starts from whatever you know: the chapter, what the
+#' statement asks (if you don't know, tick the data it gives and it suggests
+#' the exercises that fit), the data in plain words ("Sample mean", "Population
+#' SD, KNOWN"...) and the course-rule questions (equal variances? H1?). Answer
+#' 0 or leave it blank for "I don't know". At the end it also prints the same
+#' recommendation as a one-line `pipsa_wizard(...)` call. `pipsa_wizard("ci")`
+#' starts it already knowing the type.
+#'
+#' **In one line.** Give the type and the data. Outside an interactive
+#' session, `pipsa_wizard()` with no arguments lists the exercise types and
+#' the data each one takes:
 #' - Chapter 4: `"counting"`, `"hypergeometric"`, `"events"`, `"bayes"`.
 #' - Chapter 5: `"discrete"`, `"continuous"`, `"normal"`, `"clt"`.
 #' - Chapter 6: `"estimate"`, `"sampling"`, `"sample_size"`, `"ci"`, `"ht"`,
@@ -1558,6 +2299,10 @@
 pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   # ---- [1. GUARDS & INPUTS] ----
   types <- .pipsa_wiz_types
+  if (...length() == 0 && interactive()) {
+    # No data: ask step by step, starting from what the student knows
+    return(.pipsa_wiz_interactive(exercise, ask, parent.frame()))
+  }
   if (is.null(exercise)) {
     cat("\n[Wizard] pipsa_wizard(\"<type>\", <data>, ask = ...). Types:\n")
     for (ch in 4:6) {
@@ -1567,7 +2312,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
         cat(sprintf("    %-15s give: %s\n", "", types[[nm]]$give))
       }
     }
-    cat("\n")
+    cat("\nIn an interactive session, pipsa_wizard() asks you step by step.\n\n")
     return(invisible(names(types)))
   }
   exercise <- match.arg(exercise, names(types))
@@ -1594,23 +2339,7 @@ pipsa_wizard <- function(exercise = NULL, ..., ask = NULL) {
   }
 
   # ---- [2. CORE] ----
-  f <- function(nm) paste(deparse(ex[[nm]], width.cutoff = 500L), collapse = " ")
-  rec <- switch(exercise,
-    counting = .pipsa_wiz_counting(d, ask, f),
-    hypergeometric = .pipsa_wiz_hypergeometric(d, ask, f),
-    events = .pipsa_wiz_events(d, ask, f),
-    bayes = .pipsa_wiz_bayes(d, ask, f),
-    discrete = .pipsa_wiz_discrete(d, ask, f),
-    continuous = .pipsa_wiz_continuous(d, ask, f),
-    normal = .pipsa_wiz_normal(d, ask, f),
-    clt = .pipsa_wiz_clt(d, ask, f),
-    estimate = .pipsa_wiz_estimate(d, ask, f),
-    sampling = .pipsa_wiz_sampling(d, ask, f),
-    sample_size = .pipsa_wiz_sample_size(d, ask, f),
-    ci = .pipsa_wiz_ci(d, ask, f),
-    ht = .pipsa_wiz_ht(d, ask, f),
-    chisq = .pipsa_wiz_chisq(d, ask, f)
-  )
+  rec <- .pipsa_wiz_decide(exercise, d, ex, ask)
 
   # ---- [3. OUTPUT] ----
   .pipsa_wiz_print(rec)

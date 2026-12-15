@@ -48,7 +48,7 @@ Pasos a seguir:
 - A través de Tools/Install new packages..., selecciona el .zip o el .tar.gz que hay en el pendrive
 - Si no se instala, ejecuta el script load_all_fallback.R
 - Si hay que entregar el código copiado en lugar de usar el paquete, abre statmethods_ch1-3.R o statmethods_ch4-6.R, pega el archivo entero en un script nuevo y ejecútalo (pegarlo en la consola es muy lento)
-- ¿No sabes qué función usar? `pipsa_wizard()` lista los tipos de ejercicio de los temas 4 a 6; dale el tipo y los datos del enunciado, p. ej. `pipsa_wizard("ci", xbar = 5, n = 20, s = 2, conf = 0.95)`, y te dice qué función usar, por qué (z o t, Welch, aproximaciones...) y la llamada lista para pegar. No ejecuta nada
+- ¿No sabes qué función usar? `pipsa_wizard()` te pregunta paso a paso y parte de lo que sepas: el tema, qué pide el enunciado (si no lo sabes, marca los datos que te da y te sugiere los ejercicios que encajan) y los datos. Si ya sabes el tipo, dáselo con los datos en una línea, p. ej. `pipsa_wizard("ci", xbar = 5, n = 20, s = 2, conf = 0.95)`. Te dice qué función usar, por qué (z o t, Welch, aproximaciones...) y la llamada lista para pegar. No ejecuta nada
 - Haz uso de todas las funciones que quieras
 - IMPORTANTE: Antes de acabar el examen, usa la función bundle() por cada función de la librería que uses en la consola para generar código que no dependa de otras cosas del paquete
 - Elimina las lineas que contengan `library(statmethods)`
