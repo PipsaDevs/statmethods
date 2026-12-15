@@ -1549,11 +1549,10 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
       stop("probs must add up to 1 (got ", sum(probs), "; did you pass percentages?)")
     }
   } else {
-    if (is.null(dist)) stop("Provide expected, probs, or dist ('uniform','poisson','binomial','normal')")
-    if (m_user > 0) warning("m is counted automatically when dist is provided; ignoring manual m = ", m_user)
+    if (is.null(dist)) stop("Provide expected, probs, or dist ('uniform','poisson','binomial','normal','exponential')")
     dist <- tolower(dist)
-    if (!(dist %in% c("uniform", "poisson", "binomial", "normal"))) {
-      stop("dist must be 'uniform', 'poisson', 'binomial' or 'normal'")
+    if (!(dist %in% c("uniform", "poisson", "binomial", "normal", "exponential"))) {
+      stop("dist must be 'uniform', 'poisson', 'binomial', 'normal' or 'exponential'")
     }
     if (dist %in% c("poisson", "binomial") &&
       (is.null(values) || length(values) != k || any(diff(values) <= 0) || any(values < 0))) {
@@ -1562,7 +1561,7 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if (dist == "binomial" && !is.null(binomial_size) && binomial_size < max(values)) {
       stop("binomial_size must be >= max(values)")
     }
-    if ((dist == "normal" || (dist == "uniform" && !is.null(breaks))) &&
+    if ((dist %in% c("normal", "exponential") || (dist == "uniform" && !is.null(breaks))) &&
       (is.null(breaks) || length(breaks) != k + 1 || any(!is.finite(breaks)) || any(diff(breaks) <= 0))) {
       stop(dist, " requires k + 1 strictly increasing finite breaks")
     }
@@ -1573,17 +1572,19 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
       p_names <- names(params)
       if (!is.numeric(params) || is.null(p_names) || any(p_names == "")) {
         stop(
-          "params must be named, e.g. c(lambda = 2), c(p = 0.3) or ",
-          "c(mean = 50, sd = 10)"
+          "params must be named, e.g. c(lambda = 2), c(p = 0.3), ",
+          "c(mean = 50, sd = 10) or c(rate = 0.2)"
         )
       }
       p_names[p_names == "mu"] <- "mean"
       p_names[p_names == "sigma"] <- "sd"
+      p_names[p_names == "lambda" & dist == "exponential"] <- "rate"
       names(params) <- p_names
       allowed <- switch(dist,
         poisson = "lambda",
         binomial = "p",
         normal = c("mean", "sd"),
+        exponential = "rate",
         uniform = character(0)
       )
       unknown <- setdiff(p_names, allowed)
@@ -1642,6 +1643,15 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     if (values[1] > 0) labels[1] <- paste0("<=", values[1])
     labels[k] <- paste0(">=", values[k])
     e <- n * p
+  } else if (dist == "exponential") {
+    mids <- (breaks[-1] + breaks[-(k + 1)]) / 2
+    est_rate <- is.null(params) || is.na(params["rate"])
+    rate <- if (est_rate) n / sum(mids * o) else params[["rate"]]
+    if (est_rate) m_est <- m_est + 1
+    if (rate <= 0) stop("exponential rate must be > 0")
+    p <- diff(c(0, pexp(breaks[2:k], rate), 1))
+    labels <- paste0("[", breaks[-(k + 1)], ",", breaks[-1], ")")
+    e <- n * p
   } else {
     mids <- (breaks[-1] + breaks[-(k + 1)]) / 2
     est_mu <- is.null(params) || is.na(params["mean"])
@@ -1679,6 +1689,7 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
   }
 
   # Step C: Chi-square statistic, df = k - m - 1, critical value & p-value
+  if (m_user > 0 && m_est == 0) m_est <- m_user
   df <- length(o) - m_est - 1
   if (df < 1) stop("Not enough classes after merging (df = ", df, " < 1)")
   stat <- sum((o - e)^2 / e)
@@ -1703,4 +1714,144 @@ pipsa_chisq_gof <- function(observed, alpha = 0.05, expected = NULL, probs = NUL
     statistic = stat, df = df, m_estimated = m_est,
     critical = crit, p_value = pval, reject = rej, table = tbl
   ))
+}
+
+#' Sampling distribution probability for a sample proportion
+#'
+#' Computes `P(a <= p_hat <= b)` using the normal approximation
+#' `p_hat ~ N(p, sqrt(p * (1 - p) / n))`.
+#'
+#' @param p Population proportion in (0, 1).
+#' @param n Sample size (> 0).
+#' @param a Lower bound for p_hat (default `-Inf`).
+#' @param b Upper bound for p_hat (default `Inf`).
+#' @return List with `se`, `prob`, `p_above_a`, `p_below_b`.
+#' @examples
+#' pipsa_sampling_prop_prob(p = 0.4, n = 100, a = 0.35, b = 0.45)
+#' @export
+pipsa_sampling_prop_prob <- function(p, n, a = -Inf, b = Inf) {
+  if (p <= 0 || p >= 1) stop("p must be in (0, 1)")
+  if (n <= 0) stop("n must be > 0")
+  se <- sqrt(p * (1 - p) / n)
+  pa <- if (is.finite(a)) pnorm(a, p, se) else 0
+  pb <- if (is.finite(b)) pnorm(b, p, se) else 1
+  list(
+    se = se,
+    prob = max(0, pb - pa),
+    p_above_a = 1 - pa,
+    p_below_b = pb
+  )
+}
+
+#' Compare linear estimators (unbiasedness and efficiency)
+#'
+#' Given weight vectors `T1, T2, ...` for linear estimators `T = sum(w_i * X_i)`
+#' of a population mean `mu`, checks whether each estimator is unbiased
+#' (`sum(w_i) == 1`), computes its variance factor `sum(w_i^2)` (so
+#' `Var(T) = sum(w_i^2) * sigma^2`), and identifies the best (minimum-variance
+#' unbiased) estimator.
+#'
+#' @param ... Named (or unnamed) numeric weight vectors.
+#' @return List with `summary` data.frame (`mean_factor`, `var_factor`,
+#'   `unbiased`) and `best` (name of the most efficient unbiased estimator).
+#' @examples
+#' pipsa_compare_estimators(T1 = c(1/3, 1/3, 1/3), T2 = c(0.5, 0.25, 0.25), T3 = c(0.5, 0.5, 0.5))
+#' @export
+pipsa_compare_estimators <- function(...) {
+  L <- list(...)
+  if (!length(L)) stop("Provide at least one estimator weight vector")
+  if (is.null(names(L))) names(L) <- paste0("T", seq_along(L))
+  mf <- vapply(L, sum, numeric(1))
+  vf <- vapply(L, function(w) sum(w^2), numeric(1))
+  unb <- abs(mf - 1) < 1e-9
+  best <- if (any(unb)) names(which.min(vf[unb])) else NA_character_
+  df <- data.frame(
+    estimator = names(L),
+    mean_factor = unname(mf),
+    var_factor = unname(vf),
+    unbiased = unname(unb),
+    stringsAsFactors = FALSE
+  )
+  list(summary = df, best = best)
+}
+
+#' Power and Type I / Type II errors of a hypothesis test
+#'
+#' Computes Type I error (`alpha`), Type II error (`beta`), and power
+#' (`1 - beta`) for a test of a mean (known `sigma`), a normal proportion test,
+#' or an exact binomial test.
+#'
+#' @param type One of `"mean"`, `"proportion"`, or `"binom"`.
+#' @param null_value Value under H0 (`mu0` or `p0`).
+#' @param alt_value True value under H1 (`mu1` or `p1`).
+#' @param n Sample size.
+#' @param alpha Significance level (default `0.05`).
+#' @param alt Alternative hypothesis: `"!="`, `">"`, or `"<"`.
+#' @param sigma Known population SD (required when `type = "mean"`).
+#' @param k_crit Optional explicit critical count `k` for `type = "binom"`
+#'   (reject if `X >= k_crit` for `">"`, or `X <= k_crit` for `"<"`).
+#' @return List with `type_I_error`, `type_II_error`, `power`, and `critical`.
+#' @examples
+#' pipsa_ht_power("mean", null_value = 100, alt_value = 105, n = 25, alpha = 0.05, alt = ">", sigma = 15)
+#' pipsa_ht_power("proportion", null_value = 0.5, alt_value = 0.6, n = 100, alpha = 0.05, alt = ">")
+#' pipsa_ht_power("binom", null_value = 0.2, alt_value = 0.4, n = 10, alt = ">", k_crit = 5)
+#' @export
+pipsa_ht_power <- function(type = c("mean", "proportion", "binom"),
+                           null_value, alt_value, n, alpha = 0.05,
+                           alt = c("!=", ">", "<"), sigma = NULL, k_crit = NULL) {
+  type <- match.arg(type)
+  alt <- match.arg(alt)
+  if (type == "mean") {
+    if (is.null(sigma) || sigma <= 0) stop("sigma > 0 is required for type = 'mean'")
+    se <- sigma / sqrt(n)
+    if (alt == ">") {
+      crit <- null_value + qnorm(1 - alpha) * se
+      pwr <- 1 - pnorm(crit, alt_value, se)
+    } else if (alt == "<") {
+      crit <- null_value - qnorm(1 - alpha) * se
+      pwr <- pnorm(crit, alt_value, se)
+    } else {
+      z <- qnorm(1 - alpha / 2)
+      crit <- c(null_value - z * se, null_value + z * se)
+      pwr <- pnorm(crit[1], alt_value, se) + (1 - pnorm(crit[2], alt_value, se))
+    }
+    return(list(type_I_error = alpha, type_II_error = 1 - pwr, power = pwr, critical = crit))
+  }
+  if (type == "proportion") {
+    se0 <- sqrt(null_value * (1 - null_value) / n)
+    se1 <- sqrt(alt_value * (1 - alt_value) / n)
+    if (alt == ">") {
+      crit <- null_value + qnorm(1 - alpha) * se0
+      pwr <- 1 - pnorm(crit, alt_value, se1)
+    } else if (alt == "<") {
+      crit <- null_value - qnorm(1 - alpha) * se0
+      pwr <- pnorm(crit, alt_value, se1)
+    } else {
+      z <- qnorm(1 - alpha / 2)
+      crit <- c(null_value - z * se0, null_value + z * se0)
+      pwr <- pnorm(crit[1], alt_value, se1) + (1 - pnorm(crit[2], alt_value, se1))
+    }
+    return(list(type_I_error = alpha, type_II_error = 1 - pwr, power = pwr, critical = crit))
+  }
+  # Exact binomial
+  xs <- 0:n
+  if (is.null(k_crit)) {
+    if (alt == ">") {
+      tail_p <- 1 - pbinom(xs - 1, n, null_value)
+      rej <- xs[tail_p <= alpha]
+      k_crit <- if (length(rej)) min(rej) else n + 1
+    } else if (alt == "<") {
+      tail_p <- pbinom(xs, n, null_value)
+      rej <- xs[tail_p <= alpha]
+      k_crit <- if (length(rej)) max(rej) else -1
+    } else {
+      stop("For type = 'binom' with alt = '!=', provide k_crit or use one-sided alt")
+    }
+  }
+  rej_prob <- function(p) {
+    if (alt == ">") 1 - pbinom(k_crit - 1, n, p) else pbinom(k_crit, n, p)
+  }
+  a_exact <- rej_prob(null_value)
+  pwr <- rej_prob(alt_value)
+  list(type_I_error = a_exact, type_II_error = 1 - pwr, power = pwr, critical = k_crit)
 }
