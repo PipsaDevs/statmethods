@@ -1,7 +1,7 @@
 # statmethods
 
-[![Build Pendrive Deliverables](https://github.com/PipsaDevs/statistical-methods/actions/workflows/build-pendrive.yml/badge.svg)](https://github.com/PipsaDevs/statistical-methods/actions/workflows/build-pendrive.yml)
-[![Download latest release](https://img.shields.io/badge/⬇️%20Descargar%20última%20versión-pendrive__ready-blue?style=flat-square)](https://github.com/PipsaDevs/statistical-methods/releases/latest/download/pendrive_ready.zip)
+[![Build Pendrive Deliverables](https://github.com/PipsaDevs/statmethods/actions/workflows/build-pendrive.yml/badge.svg)](https://github.com/PipsaDevs/statmethods/actions/workflows/build-pendrive.yml)
+[![Download latest release](https://img.shields.io/badge/⬇️%20Descargar%20última%20versión-pendrive__ready-blue?style=flat-square)](https://github.com/PipsaDevs/statmethods/releases/latest/download/pendrive_ready.zip)
 [![Documentation](https://img.shields.io/badge/docs-online-blue)](https://pipsadevs.github.io/statmethods/)
 ---
 
